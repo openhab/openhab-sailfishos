@@ -1,0 +1,93 @@
+#ifndef NOTIFICATIONPOLLER_H
+#define NOTIFICATIONPOLLER_H
+
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QString>
+#include <QVariantList>
+
+class NotificationStore;
+class QNetworkReply;
+
+/**
+ * Fetches notifications from the openHAB Cloud (GET /api/v1/notifications),
+ * always from the cloud URL: the local server has no such endpoint.
+ *
+ * It does not keep time itself. Whoever drives it calls pollNow(): in the
+ * app a Nemo.KeepAlive BackgroundJob every `intervalSec` (which also wakes
+ * the device from suspend), plus once when the app comes to the foreground.
+ * After a failure `intervalSec` grows (backoff), so the caller slows down.
+ *
+ * A poll first asks for the newest entry only (a few hundred bytes) and loads
+ * the last 20 just when that one is new.
+ */
+class NotificationPoller : public QObject
+{
+    Q_OBJECT
+    // "off" | "noRemote" | "active" | "error" | "unauthorized" | "notCloud"
+    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+    // Short reason for "error", e.g. "HTTP 502" or the network error.
+    Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
+    // Seconds until the next poll should run (backoff included).
+    Q_PROPERTY(int intervalSec READ intervalSec NOTIFY stateChanged)
+    // Regular interval, for texts in the UI.
+    Q_PROPERTY(int pollIntervalSec READ pollIntervalSec CONSTANT)
+    // true while the poller wants to be called (active or retrying).
+    Q_PROPERTY(bool polling READ polling NOTIFY stateChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+
+public:
+    explicit NotificationPoller(NotificationStore *store, QObject *parent = nullptr);
+
+    QString state() const { return m_state; }
+    QString lastError() const { return m_lastError; }
+    int intervalSec() const;
+    int pollIntervalSec() const;
+    bool polling() const;
+    bool busy() const { return m_step != Idle; }
+
+    /** Plain-text password. Starts a poll right away when switched on. */
+    Q_INVOKABLE void configure(bool enabled, const QString &cloudUrl,
+                               const QString &user, const QString &password);
+
+    /** One poll. Always answered with pollFinished(), unless one is running. */
+    Q_INVOKABLE void pollNow();
+
+    /** Wait after failure number `failures` (1-based). */
+    static int backoffSec(int failures);
+
+signals:
+    void stateChanged();
+    void busyChanged();
+    /** New entries, oldest first; maps as CloudMessage::toVariantMap(). */
+    void notificationsReceived(const QVariantList &messages);
+    void pollFinished();
+
+private:
+    enum Step { Idle, CheckCloud, FetchNewest, FetchList };
+
+    void startStep(Step step);
+    void onReply(QNetworkReply *reply, Step step, int generation);
+    void succeed();
+    void fail(const QString &reason, bool renewNetwork);
+    void stop(const QString &state);
+    void setState(const QString &state, const QString &error = QString());
+    void finish();
+
+    NotificationStore *m_store;
+    QNetworkAccessManager *m_nam;
+
+    bool m_enabled = false;
+    QString m_url;
+    QString m_user;
+    QString m_password;
+
+    QString m_state = QStringLiteral("off");
+    QString m_lastError;
+    bool m_cloudChecked = false;
+    int m_failures = 0;
+    Step m_step = Idle;
+    int m_generation = 0;
+};
+
+#endif // NOTIFICATIONPOLLER_H

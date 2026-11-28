@@ -1,5 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import Nemo.KeepAlive 1.2
+import Nemo.DBus 2.0
 import "pages"
 import "base"
 import "components"
@@ -56,6 +58,90 @@ ApplicationWindow {
         onDemoModeChanged: syncConnection()
     }
 
+    // ════════════════════════════════════════════════
+    //  Notifications from openHAB Cloud
+    // ════════════════════════════════════════════════
+
+    /** Hands the stored settings to NotificationPoller (C++). */
+    function syncNotifications() {
+        cloudNotifications.configure(
+            settings.openhab_cloud_service && settings.remote_enabled && !settings.demoMode,
+            // Always the cloud, also while connected locally.
+            settings.normalizeUrl(settings.remote_url),
+            settings.username_remote,
+            settings.decodePassword(settings.password_remote))
+    }
+
+    /** New cloud entries, oldest first (a hide may close an earlier one). */
+    function showCloudNotifications(messages) {
+        for (var i = 0; i < messages.length; i++) {
+            var m = messages[i]
+            if (m.type === "hideNotification") {
+                notificationManager.close(m.referenceId, m.tag)
+                continue
+            }
+            notificationManager.notify(
+                m.title !== "" ? m.title : "openHAB", m.message, false, {
+                    "urgency": m.critical ? "critical" : "normal",
+                    "referenceId": m.referenceId,
+                    "tag": m.tag,
+                    "alert": true
+                })
+        }
+    }
+
+    Connections {
+        target: settings
+        onOpenhab_cloud_serviceChanged: syncNotifications()
+        onRemote_enabledChanged: syncNotifications()
+        onRemote_urlChanged: syncNotifications()
+        onUsername_remoteChanged: syncNotifications()
+        onPassword_remoteChanged: syncNotifications()
+        onDemoModeChanged: syncNotifications()
+    }
+
+    Connections {
+        target: cloudNotifications
+        onNotificationsReceived: showCloudNotifications(messages)
+        onPollFinished: if (notificationJob.running) notificationJob.finished()
+    }
+
+    Connections {
+        target: notificationManager
+        onNotificationClicked: appWindow.activate()
+    }
+
+    // Target of the notifications' default action (tap). The bus name is
+    // the one Sailjail grants the app (OrganizationName.ApplicationName).
+    DBusAdaptor {
+        service: "org.openhab.harbour-openhab"
+        path: "/org/openhab/harbouropenhab"
+        iface: "org.openhab.harbouropenhab"
+        xml: '  <interface name="org.openhab.harbouropenhab">' +
+             '    <method name="activate"/>' +
+             '  </interface>'
+
+        function activate() {
+            console.log("[App] notification tapped")
+            appWindow.activate()
+        }
+    }
+
+    // Keeps polling with the display off and wakes the device for it, as
+    // long as the app runs (also as cover only).
+    BackgroundJob {
+        id: notificationJob
+        enabled: cloudNotifications.polling
+        frequency: BackgroundJob.Range
+        // Seconds. The system may bundle the wakeup with others in this range.
+        minimumWait: cloudNotifications.intervalSec
+        maximumWait: cloudNotifications.intervalSec + 5
+        onTriggered: {
+            console.log("[App] notification poll (background job)")
+            cloudNotifications.pollNow()
+        }
+    }
+
     Connections {
         target: connection
         // Switching between local and remote: the sitemap list may differ
@@ -78,7 +164,10 @@ ApplicationWindow {
         onStateChanged: {
             var active = Qt.application.state === Qt.ApplicationActive
             connection.setForeground(active)
-            if (active) connection.refresh()
+            if (active) {
+                connection.refresh()
+                cloudNotifications.pollNow()
+            }
         }
     }
 
@@ -335,6 +424,7 @@ ApplicationWindow {
         console.log("[Start] settings.demoMode = " + settings.demoMode)
         console.log("[Start] settings.lastVisitedPage = " + settings.lastVisitedPage)
         syncConnection()
+        syncNotifications()
         if (!_sitemapsLoaded) {
             loadAvailableSitemaps()
         }

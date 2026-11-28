@@ -24,6 +24,18 @@ Dialog {
         )
     }
 
+    function notificationStatusText() {
+        switch (cloudNotifications.state) {
+        case "active":       return qsTr("Active, checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+        case "error":        return qsTr("Not reachable (%1), next try in %2 seconds.")
+                                    .arg(cloudNotifications.lastError).arg(cloudNotifications.intervalSec)
+        case "unauthorized": return qsTr("Login failed. Check user name and password of the remote server.")
+        case "notCloud":     return qsTr("The remote server is not an openHAB Cloud, it has no notifications.")
+        case "noRemote":     return qsTr("Enter user name and password of the remote server.")
+        default:             return ""
+        }
+    }
+
     function coverActionIconOptions() {
         return [
             { "name": "", "label": qsTr("Automatic") },
@@ -284,6 +296,35 @@ Dialog {
                      : Theme.errorColor
                 wrapMode: Text.Wrap
                 text: qsTr("Remote server: %1").arg(settingspage.testResultText(settingspage.testRemoteResult))
+            }
+
+            // ── Notifications (openHAB Cloud) ────────────
+            SectionHeader {
+                text: qsTr("Notifications")
+            }
+
+            TextSwitch {
+                id: cloudNotificationsField
+                checked: settings.openhab_cloud_service && settings.remote_enabled
+                         && !demoModeField.checked
+                // Comes through the cloud account of the remote server.
+                enabled: remoteEnabledField.checked && !demoModeField.checked
+                text: qsTr("Notifications from openHAB Cloud")
+                description: remoteEnabledField.checked
+                             ? qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+                             : qsTr("Needs the remote server (openHAB Cloud) above.")
+            }
+
+            Label {
+                // Status of the saved setting, not of the switch above.
+                visible: cloudNotificationsField.checked && settings.openhab_cloud_service
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                font.pixelSize: Theme.fontSizeSmall
+                color: cloudNotifications.state === "active" ? Theme.secondaryHighlightColor
+                                                              : Theme.errorColor
+                wrapMode: Text.Wrap
+                text: settingspage.notificationStatusText()
             }
 
             // ── Cover Actions ────────────────────────────
@@ -602,6 +643,8 @@ Dialog {
             settings.remote_url = remoteUrl !== "" ? remoteUrl : "https://myopenhab.org"
             settings.username_remote = usernameRemoteField.text.trim()
             settings.password_remote = settings.encodePassword(passwordRemoteField.text)
+            settings.openhab_cloud_service = cloudNotificationsField.checked
+                    && settings.remote_enabled
             settings.coverAction1 = coverAction1Field.text
             settings.coverAction1_command = coverAction1CommandField.text
             settings.coverAction1_icon = coverAction1IconField.selectedIconName

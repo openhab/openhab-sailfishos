@@ -12,7 +12,12 @@
 #include "nfcmanager.h"
 #include "cloud/connectionmanager.h"
 #include "cloud/remoteauth.h"
+#include "cloud/notificationstore.h"
+#include "cloud/notificationpoller.h"
+#include "notificationhints.h"
+#include <QDebug>
 #include <QNetworkAccessManager>
+#include <QStandardPaths>
 
 int Q_DECL_EXPORT main(int argc, char *argv[])
 {
@@ -31,6 +36,16 @@ int Q_DECL_EXPORT main(int argc, char *argv[])
     // here. Configured from Settings.qml in harbour-openhab.qml.
     ConnectionManager connectionManagerInstance;
     view->rootContext()->setContextProperty("connection", &connectionManagerInstance);
+
+    // Notifications from the openHAB Cloud, polled while the app runs.
+    // The history lives in the app's data directory (the Sailjail one).
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    qDebug() << "[Main] notification history in" << dataDir;
+    NotificationStore notificationStore(dataDir);
+    NotificationPoller notificationPoller(&notificationStore);
+    view->rootContext()->setContextProperty("cloudNotifications", &notificationPoller);
+    NotificationHints notificationHints;
+    view->rootContext()->setContextProperty("notificationHints", &notificationHints);
 
     SSEManager sseManagerInstance;
     // Exposes the C++ instance as "sseManager" in QML

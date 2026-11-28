@@ -497,6 +497,42 @@
         <source>Remote server: %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Active, checks every %1 seconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable (%1), next try in %2 seconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Login failed. Check user name and password of the remote server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The remote server is not an openHAB Cloud, it has no notifications.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter user name and password of the remote server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications from openHAB Cloud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Needs the remote server (openHAB Cloud) above.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SitemapPage</name>

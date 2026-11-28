@@ -16,6 +16,8 @@ Requires:   sailfish-components-webview-qt5-popups
 Requires:   sailfish-components-webview-qt5-pickers
 # NFC read/write feedback goes through the system notification area
 Requires:   nemo-qml-plugin-notifications-qt5
+# Tapping a notification calls the app over D-Bus
+Requires:   nemo-qml-plugin-dbus-qt5
 #Requires:   qt5-qtimageformats-plugin-webp - maybe required for displaying of item type "Image", but should be installed automatically.
 #Requires:   qt5-qtmultimedia-plugin-mediaservice-gstmediaplayer #If a future implementation switches back to QtMultimedia's Video QML type, add this line
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
@@ -27,6 +29,7 @@ BuildRequires:  pkgconfig(qt5embedwidget)
 BuildRequires:  pkgconfig(Qt5Test)
 BuildRequires:  pkgconfig(Qt5DBus)
 BuildRequires:  pkgconfig(Qt5Network)
+BuildRequires:  pkgconfig(nemonotifications-qt5)
 
 %description
 This app is a native client for openHAB which allows easy access to your sitemaps. The documentation is available at www.openhab.org/docs/.
@@ -159,6 +162,21 @@ if [ "$_can_execute" -eq 1 ]; then
     ./tst_connectionmanager || exit 1
 else
     echo "── Skipping tst_connectionmanager execution (cross-compiled for %{_arch}) ──"
+fi
+
+echo "── Building cloud notification tests (out-of-tree) ──"
+# Parser, history file and polling against an HTTP server on 127.0.0.1.
+CLOUDTEST_BUILDDIR="%{_builddir}/test-build-cloudnotifications"
+rm -rf "$CLOUDTEST_BUILDDIR"
+mkdir -p "$CLOUDTEST_BUILDDIR"
+cd "$CLOUDTEST_BUILDDIR"
+"$QMAKE" "$SRCDIR/tests/unittest/cloudnotifications.pro"
+make %{?_smp_mflags}
+if [ "$_can_execute" -eq 1 ]; then
+    echo "── Running tst_cloudnotifications ──"
+    ./tst_cloudnotifications || exit 1
+else
+    echo "── Skipping tst_cloudnotifications execution (cross-compiled for %{_arch}) ──"
 fi
 
 echo "── Building QML / JS tests (out-of-tree) ──"

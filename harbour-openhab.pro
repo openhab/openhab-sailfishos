@@ -23,14 +23,14 @@ QT += network
 SOURCES += src/harbour-openhab.cpp\
     src/ssemanager.cpp \
     src/nfccodec.cpp \
-    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp
+    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp
 
 RESOURCES += \
     ressources.qrc
 
 HEADERS += src/ssemanager.h \
     src/nfccodec.h \
-    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h
+    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/notificationhints.h
 
 DISTFILES += qml/harbour-openhab.qml \
     .editorconfig \
@@ -86,6 +86,9 @@ TRANSLATIONS += translations/harbour-openhab-*.ts
 
 #support the browser engine
 PKGCONFIG += qt5embedwidget
+
+# Notification hints (display on, lock screen) for cloud notifications
+PKGCONFIG += nemonotifications-qt5
 
 #CPP integration of Websockets
 #QT += core gui qml websockets network
