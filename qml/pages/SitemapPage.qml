@@ -423,62 +423,73 @@ Page {
         id: toolbarComp
         Item {
             width: listView.width
-            height: Theme.itemSizeMedium
+            // Top spacer keeps the title and menu button clear of the
+            // status bar / notch in portrait (landscape is inset by the OS).
+            height: toolbarBar.height + notchSpacer
+            readonly property real notchSpacer: page.isPortrait ? Theme.itemSizeSmall / 2 : 0
 
+            // Background spans spacer and bar so the notch area matches the bar
             Rectangle {
                 anchors.fill: parent
                 color: Theme.rgba(Theme.highlightBackgroundColor, 0.15)
             }
 
-            Label {
-                id: titleLabel
-                text: qsTr(pageTitle)
-                color: Theme.highlightColor
-                font.pixelSize: Theme.fontSizeLarge
-                anchors {
-                    verticalCenter: parent.verticalCenter
-                    left: parent.left
-                    leftMargin: Theme.horizontalPageMargin
-                    right: menuButtonHeader.left
-                    rightMargin: Theme.paddingMedium
+            Item {
+                id: toolbarBar
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: Theme.itemSizeMedium
+
+                Label {
+                    id: titleLabel
+                    text: qsTr(pageTitle)
+                    color: Theme.highlightColor
+                    font.pixelSize: Theme.fontSizeLarge
+                    anchors {
+                        verticalCenter: parent.verticalCenter
+                        left: parent.left
+                        leftMargin: Theme.horizontalPageMargin
+                        right: menuButtonHeader.left
+                        rightMargin: Theme.paddingMedium
+                    }
+                    horizontalAlignment: Text.AlignLeft
+                    truncationMode: TruncationMode.Fade
                 }
-                horizontalAlignment: Text.AlignLeft
-                truncationMode: TruncationMode.Fade
-            }
 
-            // Sitemap/Navigation menu button
-            IconButton {
-                id: menuButtonHeader
-                icon.source: "image://theme/icon-m-menu"
-                anchors {
-                    verticalCenter: parent.verticalCenter
-                    right: parent.right
-                    rightMargin: Theme.horizontalPageMargin
-                }
-                onClicked: {
-                    // Open the sitemap selection page
-                    var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
-                    selectionPage.pageCompleted.connect(function(selPage) {
-                        selPage.sitemapSelected.connect(function(name, label) {
-                            settings.lastVisitedPage = name
-                            console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
+                // Sitemap/Navigation menu button
+                IconButton {
+                    id: menuButtonHeader
+                    icon.source: "image://theme/icon-m-menu"
+                    anchors {
+                        verticalCenter: parent.verticalCenter
+                        right: parent.right
+                        rightMargin: Theme.horizontalPageMargin
+                    }
+                    onClicked: {
+                        // Open the sitemap selection page
+                        var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
+                        selectionPage.pageCompleted.connect(function(selPage) {
+                            selPage.sitemapSelected.connect(function(name, label) {
+                                settings.lastVisitedPage = name
+                                console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
 
-                            // Pop the selection page first to return to this SitemapPage
-                            pageStack.pop()
+                                // Pop the selection page first to return to this SitemapPage
+                                pageStack.pop()
 
-                            // Update the current SitemapPage in-place instead of pushing a new one
-                            page.sitemapName = name
-                            page.pageTitle = label
+                                // Update the current SitemapPage in-place instead of pushing a new one
+                                page.sitemapName = name
+                                page.pageTitle = label
 
-                            // Restart SSE and re-fetch sitemap for the newly selected sitemap
-                            SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
-                                                 connection.username, connection.password)
-                            // Drop the old sitemap's rows so a failing load
-                            // shows the error instead of the previous sitemap.
-                            sitemapModel.clear()
-                            fetchSitemap()
+                                // Restart SSE and re-fetch sitemap for the newly selected sitemap
+                                SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
+                                                     connection.username, connection.password)
+                                // Drop the old sitemap's rows so a failing load
+                                // shows the error instead of the previous sitemap.
+                                sitemapModel.clear()
+                                fetchSitemap()
+                            })
                         })
-                    })
+                    }
                 }
             }
         }

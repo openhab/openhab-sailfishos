@@ -98,8 +98,12 @@ Page {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: Theme.itemSizeMedium
+        // Top spacer keeps the title and menu button clear of the
+        // status bar / notch in portrait (landscape is inset by the OS).
+        height: Theme.itemSizeMedium + notchSpacer
+        readonly property real notchSpacer: mainUiPage.isPortrait ? Theme.itemSizeSmall / 2 : 0
 
+        // Background spans spacer and bar so the notch area matches the bar
         Rectangle {
             anchors.fill: parent
             color: Theme.rgba(Theme.highlightBackgroundColor, 0.15)
@@ -112,6 +116,7 @@ Page {
             font.pixelSize: Theme.fontSizeLarge
             anchors {
                 verticalCenter: parent.verticalCenter
+                verticalCenterOffset: toolbar.notchSpacer / 2
                 left: parent.left
                 leftMargin: Theme.horizontalPageMargin
                 right: menuButton.left
@@ -127,6 +132,7 @@ Page {
             icon.source: "image://theme/icon-m-menu"
             anchors {
                 verticalCenter: parent.verticalCenter
+                verticalCenterOffset: toolbar.notchSpacer / 2
                 right: parent.right
                 rightMargin: Theme.horizontalPageMargin
             }
