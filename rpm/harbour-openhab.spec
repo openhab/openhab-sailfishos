@@ -32,7 +32,33 @@ BuildRequires:  pkgconfig(Qt5Network)
 BuildRequires:  pkgconfig(nemonotifications-qt5)
 
 %description
-This app is a native client for openHAB which allows easy access to your sitemaps. The documentation is available at www.openhab.org/docs/.
+This native app brings your main-ui and sitemaps from openHAB directly to your Sailfish OS smartphone.
+
+The documentation is available at www.openhab.org/docs/
+
+%if 0%{?_chum}
+Title: openHAB
+Type: desktop-application
+DeveloperName: openHAB-Foundation-e.V.
+Categories:
+ - Utility
+ - Network
+Custom:
+  Repo: https://github.com/openhab/openhab-sailfishos
+PackageIcon: https://github.com/openhab/openhab-sailfishos/raw/main/icons/172x172/harbour-openhab.png
+Screenshots:
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-1.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-2.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/navigation-page.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/main-ui.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/settings-1.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/cover-with-coveractions.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-nfc.png
+Links:
+  Homepage: https://www.openhab.org
+  Help: https://forum.sailfishos.org/t/openhab-native-app-for-smart-home-automation
+  Bugtracker: https://github.com/openhab/openhab-sailfishos/issues
+%endif
 
 %prep
 %setup -q -n %{name}-%{version}

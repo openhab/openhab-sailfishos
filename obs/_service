@@ -1,0 +1,32 @@
+<services>
+  <!--
+    Reference copy of the _service file used for the OBS package in
+    SailfishOS:Chum. Upload it unchanged to the package
+
+      harbour-openhab   -> builds rpm/harbour-openhab.spec
+
+    <revision> points at main while a build is being iterated on. Pin it to
+    the release tag (e.g. v0.5-1-release) before submitting to Chum, and bump
+    it for every following release.
+
+    Note: tar_git exports rpm/harbour-openhab.spec and
+    rpm/harbour-openhab.changes next to the tarball and drops the rpm/
+    directory from the tarball itself. harbour-openhab.pro carries VERSION and
+    RELEASE itself, so keep them in sync with the spec on every release.
+
+    ### OBS flow:
+    - build package
+    - Submit Package to target project: sailfishos:chum:testing (leave target package empty)
+    - then it will be pushed to sailfishos:chum automatically
+    - for new versions:
+        - update the _service file within chum:testing
+        - check build
+        - submit to sailfishos:chum
+
+  -->
+  <service name="tar_git">
+    <param name="url">https://github.com/openhab/openhab-sailfishos.git</param>
+    <param name="branch">main</param>
+    <param name="revision">main</param>
+  </service>
+</services>
