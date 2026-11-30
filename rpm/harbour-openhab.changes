@@ -19,6 +19,7 @@
 - ADDED: Notifications from openHAB Cloud while the app is running
 - FIX: Title and menu button (Sitemap and Main UI) no longer collide with the notch in portrait
 - ADDED: Packaging for the SailfishOS:Chum repository
+- CHANGED: Settings sections are collapsible
 
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)

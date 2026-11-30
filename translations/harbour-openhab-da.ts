@@ -533,6 +533,10 @@
         <source>Needs the remote server (openHAB Cloud) above.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Connection test</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SitemapPage</name>
