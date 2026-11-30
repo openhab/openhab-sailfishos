@@ -70,6 +70,8 @@ void NotificationPoller::configure(bool enabled, const QString &cloudUrl,
     ++m_generation;
     const bool wasBusy = busy();
     m_step = Idle;
+    m_fullWanted = false;
+    m_fullRunning = false;
     m_cloudChecked = false;
     m_failures = 0;
     if (wasBusy) {
@@ -95,11 +97,20 @@ void NotificationPoller::pollNow()
 {
     if (busy()) return;     // the running poll answers with pollFinished()
     if (!polling()) {
+        m_fullWanted = false;
         emit pollFinished();
         return;
     }
-    startStep(m_cloudChecked ? FetchNewest : CheckCloud);
+    m_fullRunning = m_fullWanted;
+    m_fullWanted = false;
+    startStep(!m_cloudChecked ? CheckCloud : m_fullRunning ? FetchList : FetchNewest);
     emit busyChanged();
+}
+
+void NotificationPoller::refresh()
+{
+    m_fullWanted = true;
+    pollNow();      // busy: finish() starts it afterwards
 }
 
 void NotificationPoller::startStep(Step step)
@@ -115,7 +126,8 @@ void NotificationPoller::startStep(Step step)
         path = QStringLiteral("/api/v1/notifications?limit=1");
         break;
     case FetchList:
-        path = QStringLiteral("/api/v1/notifications?limit=%1").arg(CloudConfig::kFetchLimit);
+        path = QStringLiteral("/api/v1/notifications?limit=%1")
+                .arg(m_fullRunning ? CloudConfig::kHistoryLimit : CloudConfig::kFetchLimit);
         break;
     case Idle:
         return;
@@ -168,7 +180,7 @@ void NotificationPoller::onReply(QNetworkReply *reply, Step step, int generation
     const QByteArray body = reply->readAll();
     if (step == CheckCloud) {
         m_cloudChecked = true;
-        startStep(FetchNewest);
+        startStep(m_fullRunning ? FetchList : FetchNewest);
         return;
     }
 
@@ -190,11 +202,14 @@ void NotificationPoller::onReply(QNetworkReply *reply, Step step, int generation
 
     // FetchList, or an empty cloud list (nothing there yet).
     QString error;
-    const QList<CloudMessage> fresh = m_store->commit(list, QStringLiteral("app"), &error);
+    bool changed = false;
+    const QList<CloudMessage> fresh = m_store->commit(list, QStringLiteral("app"), &error,
+                                                      &changed);
     if (!error.isEmpty()) {
         fail(error, false);
         return;
     }
+    if (changed) emit historyChanged();
     if (!fresh.isEmpty()) {
         qDebug() << "[NotificationPoller]" << fresh.size() << "new notification(s)";
         QVariantList maps;
@@ -249,6 +264,9 @@ void NotificationPoller::setState(const QString &state, const QString &error)
 void NotificationPoller::finish()
 {
     m_step = Idle;
+    m_fullRunning = false;
     emit busyChanged();
     emit pollFinished();
+    // refresh() came while a normal poll was running.
+    if (m_fullWanted) QTimer::singleShot(0, this, &NotificationPoller::pollNow);
 }

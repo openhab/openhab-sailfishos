@@ -22,6 +22,7 @@
 
 #include "cloud/cloudconfig.h"
 #include "cloud/cloudmessage.h"
+#include "cloud/notificationhistorymodel.h"
 #include "cloud/notificationpoller.h"
 #include "cloud/notificationstore.h"
 
@@ -152,12 +153,18 @@ private slots:
     void storeJson_roundTrip();
 
     // NotificationStore
-    void store_firstCommitOnlySetsBaseline();
+    void store_firstCommitFillsHistoryAsRead();
     void store_reportsOnlyNew();
     void store_hideGreysOut();
     void store_limitsHistory();
     void store_brokenFileStartsOver();
     void store_emptyCloudSetsBaseline();
+    void store_olderEntriesAddedAsRead();
+    void store_hideOnlyGreysOutEarlier();
+    void store_markAllRead();
+    void store_removedStaysRemoved();
+    void store_clearedStaysCleared();
+    void model_rolesAndUnread();
 
     // NotificationPoller
     void backoff();
@@ -168,6 +175,7 @@ private slots:
     void poller_unauthorizedStops();
     void poller_serverError_backsOff();
     void poller_sendsCredentials();
+    void poller_refreshFetchesHistory();
 
 private:
     bool m_networkUsable = false;
@@ -334,7 +342,7 @@ void tst_CloudNotifications::storeJson_roundTrip()
 
 // ── NotificationStore ───────────────────────────────────────────────
 
-void tst_CloudNotifications::store_firstCommitOnlySetsBaseline()
+void tst_CloudNotifications::store_firstCommitFillsHistoryAsRead()
 {
     QTemporaryDir dir;
     NotificationStore store(dir.path());
@@ -342,10 +350,17 @@ void tst_CloudNotifications::store_firstCommitOnlySetsBaseline()
     const QList<CloudMessage> list = parse(array({
         entry("b", "2026-11-25T10:02:00.000Z", "2"),
         entry("a", "2026-11-25T10:01:00.000Z", "1") }));
-    QVERIFY(store.commit(list, "app").isEmpty());
+    bool changed = false;
+    // No system notifications for the old messages ...
+    QVERIFY(store.commit(list, "app", nullptr, &changed).isEmpty());
+    QVERIFY(changed);
     QVERIFY(store.hasBaseline());
     QVERIFY(store.isNewest("b"));
-    QVERIFY(store.notifications().isEmpty());
+    // ... but they are in the history, already read.
+    const QList<NotificationStore::Entry> entries = store.entries();
+    QCOMPARE(entries.size(), 2);
+    QCOMPARE(entries.first().message.id, QString("b"));
+    QVERIFY(entries.at(0).read && entries.at(1).read);
 }
 
 void tst_CloudNotifications::store_reportsOnlyNew()
@@ -362,9 +377,14 @@ void tst_CloudNotifications::store_reportsOnlyNew()
     QCOMPARE(fresh.size(), 2);
     QCOMPARE(fresh.first().id, QString("b"));
     // The same answer again: nothing new (e.g. the other process was faster).
-    QVERIFY(store.commit(second, "daemon").isEmpty());
-    QCOMPARE(store.notifications().size(), 2);
-    QCOMPARE(store.notifications().first().id, QString("c"));
+    bool changed = true;
+    QVERIFY(store.commit(second, "daemon", nullptr, &changed).isEmpty());
+    QVERIFY(!changed);
+    const QList<NotificationStore::Entry> entries = store.entries();
+    QCOMPARE(entries.size(), 3);
+    QCOMPARE(entries.first().message.id, QString("c"));
+    // New ones unread, the starting point read.
+    QVERIFY(!entries.at(0).read && !entries.at(1).read && entries.at(2).read);
     QVERIFY(store.isNewest("c"));
 }
 
@@ -430,6 +450,113 @@ void tst_CloudNotifications::store_emptyCloudSetsBaseline()
     const QList<CloudMessage> fresh = store.commit(
         parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app");
     QCOMPARE(fresh.size(), 1);
+}
+
+void tst_CloudNotifications::store_olderEntriesAddedAsRead()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    store.commit(parse(array({ entry("c", "2026-11-25T10:03:00.000Z", "3") })), "app");
+    // A longer list ("Refresh") brings older entries: added, sorted, read,
+    // but not reported as new.
+    QVERIFY(store.commit(parse(array({
+        entry("c", "2026-11-25T10:03:00.000Z", "3"),
+        entry("b", "2026-11-25T10:02:00.000Z", "2"),
+        entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app").isEmpty());
+    const QList<NotificationStore::Entry> entries = store.entries();
+    QCOMPARE(entries.size(), 3);
+    QCOMPARE(entries.at(1).message.id, QString("b"));
+    QCOMPARE(entries.last().message.id, QString("a"));
+    QVERIFY(entries.last().read);
+}
+
+void tst_CloudNotifications::store_hideOnlyGreysOutEarlier()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    // Show, hide, show again with the same reference id.
+    store.commit(parse(array({
+        entry("b", "2026-11-25T10:03:00.000Z", "again", "\"reference-id\":\"win\""),
+        hideEntry("h", "2026-11-25T10:02:00.000Z", "win"),
+        entry("a", "2026-11-25T10:01:00.000Z", "open", "\"reference-id\":\"win\"") })), "app");
+    const QList<NotificationStore::Entry> entries = store.entries();
+    QCOMPARE(entries.size(), 2);
+    QCOMPARE(entries.first().message.id, QString("b"));
+    QVERIFY(!entries.first().hidden);
+    QVERIFY(entries.last().hidden);
+}
+
+void tst_CloudNotifications::store_markAllRead()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    store.commit(QList<CloudMessage>(), "app");
+    store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app");
+    QVERIFY(!store.entries().first().read);
+    QVERIFY(store.markAllRead());
+    QVERIFY(store.entries().first().read);
+    QVERIFY(!store.markAllRead());
+}
+
+void tst_CloudNotifications::store_removedStaysRemoved()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    const QList<CloudMessage> list = parse(array({
+        entry("b", "2026-11-25T10:02:00.000Z", "2"),
+        entry("a", "2026-11-25T10:01:00.000Z", "1") }));
+    store.commit(list, "app");
+    QVERIFY(store.remove("a"));
+    QVERIFY(!store.remove("a"));
+    store.commit(list, "app");      // e.g. "Refresh": a stays gone
+    QCOMPARE(store.entries().size(), 1);
+    QCOMPARE(store.entries().first().message.id, QString("b"));
+}
+
+void tst_CloudNotifications::store_clearedStaysCleared()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    const QList<CloudMessage> list = parse(array({
+        entry("b", "2026-11-25T10:02:00.000Z", "2"),
+        entry("a", "2026-11-25T10:01:00.000Z", "1") }));
+    store.commit(list, "app");
+    QVERIFY(store.clear());
+    store.commit(list, "app");
+    QVERIFY(store.entries().isEmpty());
+    // Newer messages still arrive.
+    QList<CloudMessage> next = parse(array({ entry("c", "2026-11-25T10:03:00.000Z", "3") }));
+    next.append(list);
+    QCOMPARE(store.commit(next, "app").size(), 1);
+    QCOMPARE(store.entries().size(), 1);
+}
+
+void tst_CloudNotifications::model_rolesAndUnread()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "old") })), "app");
+    store.commit(parse(array({
+        entry("b", "2026-11-25T10:02:00.000Z", "new", "\"title\":\"Door\""),
+        entry("a", "2026-11-25T10:01:00.000Z", "old") })), "app");
+    NotificationHistoryModel model(&store);
+    QCOMPARE(model.count(), 2);
+    QCOMPARE(model.unreadCount(), 1);
+    QCOMPARE(model.unreadIds(), QStringList() << "b");
+    const QHash<int, QByteArray> roles = model.roleNames();
+    const QModelIndex first = model.index(0);
+    QCOMPARE(model.data(first, roles.key("title")).toString(), QString("Door"));
+    QCOMPARE(model.data(first, roles.key("notificationId")).toString(), QString("b"));
+    QVERIFY(!model.data(first, roles.key("read")).toBool());
+
+    QSignalSpy counted(&model, &NotificationHistoryModel::countChanged);
+    model.markAllRead();
+    QCOMPARE(counted.count(), 1);
+    QCOMPARE(model.unreadCount(), 0);
+    model.remove("a");
+    QCOMPARE(model.count(), 1);
+    model.clear();
+    QCOMPARE(model.count(), 0);
 }
 
 // ── NotificationPoller ──────────────────────────────────────────────
@@ -597,6 +724,40 @@ void tst_CloudNotifications::poller_sendsCredentials()
     QVERIFY(finished.wait(5000));
     const QByteArray expected = "Basic " + QByteArray("me@example.org:secret").toBase64();
     QCOMPARE(cloud.authByPath.value(kLimit1), expected);
+}
+
+void tst_CloudNotifications::poller_refreshFetchesHistory()
+{
+    REQUIRE_NETWORK();
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    MockHttpServer cloud;
+    const char *limit50 = "/api/v1/notifications?limit=50";
+    cloud.on(kSettings, 200, "{}");
+    cloud.on(kLimit1, 200, array({ entry("b", "2026-11-25T10:02:00.000Z", "2") }));
+    cloud.on(kLimitAll, 200, array({ entry("b", "2026-11-25T10:02:00.000Z", "2") }));
+    cloud.on(limit50, 200, array({
+        entry("b", "2026-11-25T10:02:00.000Z", "2"),
+        entry("a", "2026-11-25T10:01:00.000Z", "1") }));
+
+    NotificationPoller poller(&store);
+    QSignalSpy finished(&poller, &NotificationPoller::pollFinished);
+    QSignalSpy history(&poller, &NotificationPoller::historyChanged);
+    poller.configure(true, cloud.url(), "u", "p");
+    // Asked while the first poll runs: comes right after it.
+    poller.refresh();
+    QVERIFY(finished.wait(5000));
+    if (cloud.hits.value(limit50) == 0) QVERIFY(finished.wait(5000));
+    QCOMPARE(cloud.hits.value(limit50), 1);
+    QCOMPARE(store.entries().size(), 2);
+    QVERIFY(history.count() >= 1);
+
+    // Idle: starts at once, without the cloud check or limit=1.
+    poller.refresh();
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(cloud.hits.value(limit50), 2);
+    QCOMPARE(cloud.hits.value(kSettings), 1);
+    QCOMPARE(cloud.hits.value(kLimit1), 1);
 }
 
 QTEST_MAIN(tst_CloudNotifications)

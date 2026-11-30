@@ -14,6 +14,7 @@
 #include "cloud/remoteauth.h"
 #include "cloud/notificationstore.h"
 #include "cloud/notificationpoller.h"
+#include "cloud/notificationhistorymodel.h"
 #include "notificationhints.h"
 #include <QDebug>
 #include <QNetworkAccessManager>
@@ -44,6 +45,10 @@ int Q_DECL_EXPORT main(int argc, char *argv[])
     NotificationStore notificationStore(dataDir);
     NotificationPoller notificationPoller(&notificationStore);
     view->rootContext()->setContextProperty("cloudNotifications", &notificationPoller);
+    NotificationHistoryModel notificationHistory(&notificationStore);
+    QObject::connect(&notificationPoller, &NotificationPoller::historyChanged,
+                     &notificationHistory, &NotificationHistoryModel::reload);
+    view->rootContext()->setContextProperty("notificationHistory", &notificationHistory);
     NotificationHints notificationHints;
     view->rootContext()->setContextProperty("notificationHints", &notificationHints);
 

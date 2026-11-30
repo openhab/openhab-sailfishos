@@ -53,6 +53,12 @@ public:
     /** One poll. Always answered with pollFinished(), unless one is running. */
     Q_INVOKABLE void pollNow();
 
+    /**
+     * Loads the last 50 entries into the history ("Refresh" on the history
+     * page). Runs after a poll that is under way.
+     */
+    Q_INVOKABLE void refresh();
+
     /** Wait after failure number `failures` (1-based). */
     static int backoffSec(int failures);
 
@@ -62,6 +68,8 @@ signals:
     /** New entries, oldest first; maps as CloudMessage::toVariantMap(). */
     void notificationsReceived(const QVariantList &messages);
     void pollFinished();
+    /** The history file changed (new, older or greyed-out entries). */
+    void historyChanged();
 
 private:
     enum Step { Idle, CheckCloud, FetchNewest, FetchList };
@@ -88,6 +96,8 @@ private:
     int m_failures = 0;
     Step m_step = Idle;
     int m_generation = 0;
+    bool m_fullWanted = false;     // refresh() asked for the long list
+    bool m_fullRunning = false;    // this poll fetches the long list
 };
 
 #endif // NOTIFICATIONPOLLER_H

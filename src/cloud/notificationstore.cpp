@@ -8,6 +8,9 @@
 #include <QJsonObject>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QSet>
+
+#include <algorithm>
 
 #include "cloudconfig.h"
 
@@ -15,6 +18,8 @@ namespace {
 
 const int kSchemaVersion = 1;
 const int kLockTimeoutMs = 3000;
+// Enough to cover what a poll (20) or a refresh (50) can bring back.
+const int kRemovedIdsLimit = 100;
 
 QString formatTime(const QDateTime &time)
 {
@@ -76,9 +81,13 @@ bool NotificationStore::load(State *state) const
     state->lastPoll = parseTime(root.value(QStringLiteral("lastPoll")).toString());
     state->lastPollBy = root.value(QStringLiteral("lastPollBy")).toString();
     state->lastError = root.value(QStringLiteral("lastError")).toString();
+    state->clearedBefore = parseTime(root.value(QStringLiteral("clearedBefore")).toString());
+    for (const QJsonValue &value : root.value(QStringLiteral("removedIds")).toArray()) {
+        state->removedIds.append(value.toString());
+    }
     for (const QJsonValue &value : root.value(QStringLiteral("notifications")).toArray()) {
         const QJsonObject obj = value.toObject();
-        State::Entry entry;
+        Entry entry;
         entry.message = CloudMessage::fromStoreJson(obj);
         if (!entry.message.isValid()) continue;
         entry.read = obj.value(QStringLiteral("read")).toBool();
@@ -91,7 +100,7 @@ bool NotificationStore::load(State *state) const
 bool NotificationStore::save(const State &state, QString *error) const
 {
     QJsonArray list;
-    for (const State::Entry &entry : state.entries) {
+    for (const Entry &entry : state.entries) {
         QJsonObject obj = entry.message.toStoreJson();
         obj.insert(QStringLiteral("read"), entry.read);
         obj.insert(QStringLiteral("hidden"), entry.hidden);
@@ -105,6 +114,8 @@ bool NotificationStore::save(const State &state, QString *error) const
     root.insert(QStringLiteral("lastPoll"), formatTime(state.lastPoll));
     root.insert(QStringLiteral("lastPollBy"), state.lastPollBy);
     root.insert(QStringLiteral("lastError"), state.lastError);
+    root.insert(QStringLiteral("clearedBefore"), formatTime(state.clearedBefore));
+    root.insert(QStringLiteral("removedIds"), QJsonArray::fromStringList(state.removedIds));
     root.insert(QStringLiteral("notifications"), list);
 
     QSaveFile file(filePath());
@@ -118,53 +129,89 @@ bool NotificationStore::save(const State &state, QString *error) const
     return true;
 }
 
-QList<CloudMessage> NotificationStore::commit(const QList<CloudMessage> &newestFirst,
-                                              const QString &by, QString *error)
+bool NotificationStore::modify(const std::function<bool(State &)> &change, QString *error)
 {
-    QList<CloudMessage> fresh;
     if (!QDir().mkpath(m_directory)) {
         if (error) *error = QStringLiteral("cannot create ") + m_directory;
-        return fresh;
+        return false;
     }
     QLockFile lock(QDir(m_directory).filePath(QStringLiteral("notifications.lock")));
     if (!lock.tryLock(kLockTimeoutMs)) {
         if (error) *error = QStringLiteral("history is locked");
-        return fresh;
+        return false;
     }
-
+    // Read again under the lock: another process may have changed it.
     State state;
     if (!load(&state)) {
         if (error) *error = QStringLiteral("cannot read history");
-        return fresh;
+        return false;
     }
+    if (!change(state)) return true;
+    return save(state, error);
+}
 
-    if (state.baseline) {
-        // Read again under the lock: another process may have stored some
-        // of these already.
-        fresh = CloudMessage::newSince(newestFirst, state.lastSeenId, state.lastSeenCreated);
-        for (const CloudMessage &m : fresh) {
-            if (m.type == CloudMessage::Hide) {
-                for (State::Entry &entry : state.entries) {
-                    if (hideMatches(m, entry.message)) entry.hidden = true;
-                }
+QList<CloudMessage> NotificationStore::commit(const QList<CloudMessage> &newestFirst,
+                                              const QString &by, QString *error,
+                                              bool *changed)
+{
+    QList<CloudMessage> fresh;
+    bool historyChanged = false;
+    const bool ok = modify([&](State &state) {
+        if (state.baseline) {
+            fresh = CloudMessage::newSince(newestFirst, state.lastSeenId, state.lastSeenCreated);
+        }
+        QSet<QString> freshIds;
+        for (const CloudMessage &m : fresh) freshIds.insert(m.id);
+        QSet<QString> known = QSet<QString>::fromList(state.removedIds);
+        for (const Entry &entry : state.entries) known.insert(entry.message.id);
+
+        for (const CloudMessage &m : newestFirst) {
+            if (m.type == CloudMessage::Hide || known.contains(m.id)) continue;
+            if (state.clearedBefore.isValid() && m.created.isValid()
+                    && m.created <= state.clearedBefore) {
                 continue;
             }
-            State::Entry entry;
+            Entry entry;
             entry.message = m;
-            state.entries.prepend(entry);
+            entry.read = !freshIds.contains(m.id);
+            state.entries.append(entry);
+            historyChanged = true;
         }
+        // A hide greys out what came before it, not a later entry that
+        // reuses the reference id.
+        for (const CloudMessage &hide : newestFirst) {
+            if (hide.type != CloudMessage::Hide) continue;
+            for (Entry &entry : state.entries) {
+                if (entry.hidden || !hideMatches(hide, entry.message)) continue;
+                if (hide.created.isValid() && entry.message.created.isValid()
+                        && entry.message.created > hide.created) {
+                    continue;
+                }
+                entry.hidden = true;
+                historyChanged = true;
+            }
+        }
+        std::stable_sort(state.entries.begin(), state.entries.end(),
+                         [](const Entry &a, const Entry &b) {
+            return a.message.created > b.message.created;
+        });
         while (state.entries.size() > CloudConfig::kHistoryLimit) state.entries.removeLast();
-    }
 
-    state.baseline = true;
-    if (!newestFirst.isEmpty()) {
-        state.lastSeenId = newestFirst.first().id;
-        state.lastSeenCreated = newestFirst.first().created;
+        state.baseline = true;
+        if (!newestFirst.isEmpty()) {
+            state.lastSeenId = newestFirst.first().id;
+            state.lastSeenCreated = newestFirst.first().created;
+        }
+        state.lastPoll = QDateTime::currentDateTimeUtc();
+        state.lastPollBy = by;
+        state.lastError.clear();
+        return true;
+    }, error);
+    if (!ok) {
+        fresh.clear();
+        historyChanged = false;
     }
-    state.lastPoll = QDateTime::currentDateTimeUtc();
-    state.lastPollBy = by;
-    state.lastError.clear();
-    if (!save(state, error)) fresh.clear();
+    if (changed) *changed = historyChanged;
     return fresh;
 }
 
@@ -183,19 +230,71 @@ bool NotificationStore::hasBaseline() const
 void NotificationStore::setLastError(const QString &message)
 {
     if (!QDir(m_directory).exists()) return;
-    QLockFile lock(QDir(m_directory).filePath(QStringLiteral("notifications.lock")));
-    if (!lock.tryLock(kLockTimeoutMs)) return;
+    modify([&](State &state) {
+        if (state.lastError == message) return false;
+        state.lastError = message;
+        return true;
+    }, nullptr);
+}
+
+QList<NotificationStore::Entry> NotificationStore::entries() const
+{
     State state;
-    if (!load(&state) || state.lastError == message) return;
-    state.lastError = message;
-    save(state, nullptr);
+    load(&state);
+    return state.entries;
 }
 
 QList<CloudMessage> NotificationStore::notifications() const
 {
-    State state;
-    load(&state);
     QList<CloudMessage> list;
-    for (const State::Entry &entry : state.entries) list.append(entry.message);
+    for (const Entry &entry : entries()) list.append(entry.message);
     return list;
+}
+
+bool NotificationStore::markAllRead()
+{
+    bool changed = false;
+    modify([&](State &state) {
+        for (Entry &entry : state.entries) {
+            if (entry.read) continue;
+            entry.read = true;
+            changed = true;
+        }
+        return changed;
+    }, nullptr);
+    return changed;
+}
+
+bool NotificationStore::remove(const QString &id)
+{
+    bool changed = false;
+    modify([&](State &state) {
+        for (int i = 0; i < state.entries.size(); ++i) {
+            if (state.entries.at(i).message.id != id) continue;
+            state.entries.removeAt(i);
+            state.removedIds.append(id);
+            while (state.removedIds.size() > kRemovedIdsLimit) state.removedIds.removeFirst();
+            changed = true;
+            break;
+        }
+        return changed;
+    }, nullptr);
+    return changed;
+}
+
+bool NotificationStore::clear()
+{
+    bool changed = false;
+    modify([&](State &state) {
+        QDateTime newest = state.lastSeenCreated;
+        for (const Entry &entry : state.entries) {
+            if (!newest.isValid() || entry.message.created > newest) newest = entry.message.created;
+        }
+        changed = !state.entries.isEmpty();
+        state.entries.clear();
+        state.removedIds.clear();
+        if (newest.isValid()) state.clearedBefore = newest;
+        return true;
+    }, nullptr);
+    return changed;
 }

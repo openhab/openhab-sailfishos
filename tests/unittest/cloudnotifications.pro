@@ -21,9 +21,11 @@ INCLUDEPATH += ../../src
 SOURCES  += tst_cloudnotifications.cpp \
             ../../src/cloud/cloudmessage.cpp \
             ../../src/cloud/notificationstore.cpp \
-            ../../src/cloud/notificationpoller.cpp
+            ../../src/cloud/notificationpoller.cpp \
+            ../../src/cloud/notificationhistorymodel.cpp
 
 HEADERS  += ../../src/cloud/cloudconfig.h \
             ../../src/cloud/cloudmessage.h \
             ../../src/cloud/notificationstore.h \
-            ../../src/cloud/notificationpoller.h
+            ../../src/cloud/notificationpoller.h \
+            ../../src/cloud/notificationhistorymodel.h

@@ -4,6 +4,9 @@
 #include <QDateTime>
 #include <QList>
 #include <QString>
+#include <QStringList>
+
+#include <functional>
 
 #include "cloudmessage.h"
 
@@ -21,21 +24,29 @@
 class NotificationStore
 {
 public:
+    struct Entry {
+        CloudMessage message;
+        bool read = false;
+        bool hidden = false;    // closed by a hideNotification
+    };
+
     explicit NotificationStore(const QString &directory);
 
     QString filePath() const;
 
     /**
      * Takes the answer of a poll (newest first) and returns the entries that
-     * are new, oldest first. They are added to the history (hide requests
-     * only grey out the entries they match).
+     * are new, oldest first, for system notifications.
      *
-     * The very first poll only remembers where the list stands and returns
-     * nothing; otherwise the user would get the last 20 messages at once.
+     * Everything in the answer that the history lacks is added: new entries
+     * unread, older ones (first poll, a gap, "Refresh") as read. Hide
+     * requests only grey out the entries they match. The very first poll
+     * returns nothing; otherwise the user would get the last 20 messages at
+     * once. `changed` tells whether the history itself changed.
      * `by` ("app" / "daemon") is written for diagnosis.
      */
     QList<CloudMessage> commit(const QList<CloudMessage> &newestFirst, const QString &by,
-                               QString *error = nullptr);
+                               QString *error = nullptr, bool *changed = nullptr);
 
     /** true if `id` is the newest entry already handled (no full fetch needed). */
     bool isNewest(const QString &id) const;
@@ -46,7 +57,15 @@ public:
     void setLastError(const QString &message);
 
     /** History, newest first. */
+    QList<Entry> entries() const;
     QList<CloudMessage> notifications() const;
+
+    /** These return true if the history changed. Only local, never the cloud. */
+    bool markAllRead();
+    /** Removed entries do not come back with a later poll. */
+    bool remove(const QString &id);
+    /** Also keeps everything up to now from coming back. */
+    bool clear();
 
 private:
     struct State {
@@ -56,16 +75,16 @@ private:
         QDateTime lastPoll;
         QString lastPollBy;
         QString lastError;
-        struct Entry {
-            CloudMessage message;
-            bool read = false;
-            bool hidden = false;
-        };
+        // Not added again by a poll: cleared up to this time, removed ids.
+        QDateTime clearedBefore;
+        QStringList removedIds;
         QList<Entry> entries;   // newest first
     };
 
     bool load(State *state) const;
     bool save(const State &state, QString *error) const;
+    /** Lock, load, change (returns whether to save), save. */
+    bool modify(const std::function<bool(State &)> &change, QString *error);
 
     QString m_directory;
 };

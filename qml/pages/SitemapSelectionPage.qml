@@ -176,6 +176,50 @@ Page {
             }
 
             ListItem {
+                id: notificationsItem
+                contentHeight: Theme.itemSizeMedium
+
+                onClicked: pageStack.animatorReplace(Qt.resolvedUrl("NotificationsPage.qml"))
+
+                Row {
+                    anchors {
+                        fill: parent
+                        leftMargin: Theme.horizontalPageMargin
+                        rightMargin: Theme.horizontalPageMargin + (unreadLabel.visible
+                                     ? unreadLabel.width + Theme.paddingMedium : 0)
+                    }
+                    spacing: Theme.paddingMedium
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "image://theme/icon-m-notifications"
+                        color: notificationsItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    }
+
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Notifications")
+                        color: notificationsItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                        font.pixelSize: Theme.fontSizeMedium
+                    }
+                }
+
+                // Unread entries in the history.
+                Label {
+                    id: unreadLabel
+                    anchors {
+                        right: parent.right
+                        rightMargin: Theme.horizontalPageMargin
+                        verticalCenter: parent.verticalCenter
+                    }
+                    visible: notificationHistory.unreadCount > 0
+                    text: notificationHistory.unreadCount
+                    color: Theme.highlightColor
+                    font.pixelSize: Theme.fontSizeLarge
+                }
+            }
+
+            ListItem {
                 id: settingsItem
                 contentHeight: Theme.itemSizeMedium
 

@@ -23,14 +23,14 @@ QT += network
 SOURCES += src/harbour-openhab.cpp\
     src/ssemanager.cpp \
     src/nfccodec.cpp \
-    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp
+    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp     src/cloud/notificationhistorymodel.cpp
 
 RESOURCES += \
     ressources.qrc
 
 HEADERS += src/ssemanager.h \
     src/nfccodec.h \
-    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/notificationhints.h
+    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/cloud/notificationhistorymodel.h     src/notificationhints.h
 
 DISTFILES += qml/harbour-openhab.qml \
     .editorconfig \
@@ -53,6 +53,7 @@ DISTFILES += qml/harbour-openhab.qml \
     qml/pages/ColorPickerPage.qml \
     qml/pages/InputDialog.qml \
     qml/pages/NfcPage.qml \
+    qml/pages/NotificationsPage.qml \
     qml/pages/NfcWritePage.qml \
     qml/pages/NfcCommandPage.qml \
     qml/pages/SitemapSelectionPage.qml \
