@@ -27,6 +27,20 @@ Dialog {
         )
     }
 
+    // Order matches the entries of notificationSourceField.
+    readonly property var notificationSources: ["off", "cloud"]
+
+    function notificationSourceDescription(source) {
+        if (!remoteEnabledField.checked)
+            return qsTr("Notifications from openHAB Cloud need the remote server above.")
+        switch (source) {
+        case "cloud":
+            return qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+        default:
+            return qsTr("Shows messages of openHAB rules as notifications. Choose where they come from.")
+        }
+    }
+
     function notificationStatusText() {
         switch (cloudNotifications.state) {
         case "active":       return qsTr("Active, checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
@@ -322,21 +336,34 @@ Dialog {
                 currentSection: settingspage.openSection
                 onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-                TextSwitch {
-                    id: cloudNotificationsField
-                    checked: settings.openhab_cloud_service && settings.remote_enabled
-                             && !demoModeField.checked
-                    // Comes through the cloud account of the remote server.
+                // One entry per source; a new source (e.g. an openHAB add-on)
+                // is one more MenuItem plus its entry in notificationSources.
+                ComboBox {
+                    id: notificationSourceField
+                    width: parent.width
+                    label: qsTr("Source")
+                    // Only source so far is the cloud of the remote server.
                     enabled: remoteEnabledField.checked && !demoModeField.checked
-                    text: qsTr("Notifications from openHAB Cloud")
-                    description: remoteEnabledField.checked
-                                 ? qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
-                                 : qsTr("Needs the remote server (openHAB Cloud) above.")
+                    currentIndex: {
+                        var i = settingspage.notificationSources.indexOf(settings.notificationSource())
+                        // The cloud comes through the remote server.
+                        if (i === 1 && (!settings.remote_enabled || demoModeField.checked)) i = 0
+                        return i < 0 ? 0 : i
+                    }
+                    description: settingspage.notificationSourceDescription(
+                                     settingspage.notificationSources[currentIndex])
+
+                    menu: ContextMenu {
+                        MenuItem { text: qsTr("Off") }
+                        MenuItem { text: qsTr("openHAB Cloud") }
+                    }
                 }
 
                 Label {
-                    // Status of the saved setting, not of the switch above.
-                    visible: cloudNotificationsField.checked && settings.openhab_cloud_service
+                    // Status of the saved setting, not of the selection above.
+                    visible: notificationSourceField.currentIndex === 1
+                             && remoteEnabledField.checked && !demoModeField.checked
+                             && settings.notificationSource() === "cloud"
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * Theme.horizontalPageMargin
                     font.pixelSize: Theme.fontSizeSmall
@@ -669,8 +696,10 @@ Dialog {
             settings.remote_url = remoteUrl !== "" ? remoteUrl : "https://myopenhab.org"
             settings.username_remote = usernameRemoteField.text.trim()
             settings.password_remote = settings.encodePassword(passwordRemoteField.text)
-            settings.openhab_cloud_service = cloudNotificationsField.checked
-                    && settings.remote_enabled
+            var source = notificationSources[notificationSourceField.currentIndex]
+            if (source === "cloud" && !settings.remote_enabled) source = "off"
+            settings.notification_source = source
+            settings.openhab_cloud_service = source === "cloud"
             settings.coverAction1 = coverAction1Field.text
             settings.coverAction1_command = coverAction1CommandField.text
             settings.coverAction1_icon = coverAction1IconField.selectedIconName

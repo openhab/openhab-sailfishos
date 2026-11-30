@@ -71,7 +71,16 @@ ConfigurationGroup {
         return url
     }
 
+    // Where notifications come from: "off" or "cloud". Empty until saved
+    // once; then the old switch openhab_cloud_service still counts.
+    property string notification_source: ""
     property bool openhab_cloud_service: false
+
+    function notificationSource() {
+        if (notification_source !== "") return notification_source
+        return openhab_cloud_service ? "cloud" : "off"
+    }
+
     property string coverAction1: ""
     property string coverAction1_command: ""
     property string coverAction1_icon: ""

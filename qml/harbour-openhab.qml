@@ -65,7 +65,8 @@ ApplicationWindow {
     /** Hands the stored settings to NotificationPoller (C++). */
     function syncNotifications() {
         cloudNotifications.configure(
-            settings.openhab_cloud_service && settings.remote_enabled && !settings.demoMode,
+            settings.notificationSource() === "cloud" && settings.remote_enabled
+                && !settings.demoMode,
             // Always the cloud, also while connected locally.
             settings.normalizeUrl(settings.remote_url),
             settings.username_remote,
@@ -92,6 +93,7 @@ ApplicationWindow {
 
     Connections {
         target: settings
+        onNotification_sourceChanged: syncNotifications()
         onOpenhab_cloud_serviceChanged: syncNotifications()
         onRemote_enabledChanged: syncNotifications()
         onRemote_urlChanged: syncNotifications()

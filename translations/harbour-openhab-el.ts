@@ -522,19 +522,27 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Notifications from openHAB Cloud</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Needs the remote server (openHAB Cloud) above.</source>
+        <source>Connection test</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Connection test</source>
+        <source>Shows messages of openHAB rules as notifications. Choose where they come from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications from openHAB Cloud need the remote server above.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB Cloud</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

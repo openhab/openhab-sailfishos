@@ -10,7 +10,7 @@
 namespace CloudConfig {
 
 // Polling interval while notifications are on. Battery test builds: 30 and 60.
-constexpr int kPollIntervalSec = 30;
+constexpr int kPollIntervalSec = 60;
 
 // Waits after failed polls (offline, server error); the last one repeats.
 constexpr int kBackoffSec[] = { 60, 120, 300, 900 };

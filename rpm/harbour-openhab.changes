@@ -21,6 +21,7 @@
 - ADDED: Packaging for the SailfishOS:Chum repository
 - CHANGED: Settings sections are collapsible
 - ADDED: Navigation entry in the sitemap pull-down menu
+- CHANGED: Notification source is selected in a list (prepared for further sources)
 
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)

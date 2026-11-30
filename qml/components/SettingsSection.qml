@@ -139,7 +139,9 @@ Item {
         clip: height < contentColumn.height
         // Zero height and zero opacity do NOT stop input in Qt Quick, so a
         // closed section would keep swallowing taps meant for the ones below.
-        visible: height > 0
+        // "expanded" too: a Silica ComboBox has height 0 while invisible, so
+        // a section holding only that would never get a height to show it.
+        visible: root.expanded || height > 0
 
         // Enabled around an expand/collapse only. Left on permanently it would
         // also animate every content height change -- a growing TextField, a
