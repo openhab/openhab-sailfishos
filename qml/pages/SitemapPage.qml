@@ -415,6 +415,34 @@ Page {
    }
 
 
+    // Opens the sitemap selection (navigation) page; used by the burger
+    // button in the toolbar and by the pull-down menu entry.
+    function openNavigation() {
+        // Open the sitemap selection page
+        var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
+        selectionPage.pageCompleted.connect(function(selPage) {
+            selPage.sitemapSelected.connect(function(name, label) {
+                settings.lastVisitedPage = name
+                console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
+
+                // Pop the selection page first to return to this SitemapPage
+                pageStack.pop()
+
+                // Update the current SitemapPage in-place instead of pushing a new one
+                page.sitemapName = name
+                page.pageTitle = label
+
+                // Restart SSE and re-fetch sitemap for the newly selected sitemap
+                SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
+                                     connection.username, connection.password)
+                // Drop the old sitemap's rows so a failing load
+                // shows the error instead of the previous sitemap.
+                sitemapModel.clear()
+                fetchSitemap()
+            })
+        })
+    }
+
     // --- UI Components ---
     // Here you can define components per openHAB widget type to display them within the sitemap.
 
@@ -465,31 +493,7 @@ Page {
                         right: parent.right
                         rightMargin: Theme.horizontalPageMargin
                     }
-                    onClicked: {
-                        // Open the sitemap selection page
-                        var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
-                        selectionPage.pageCompleted.connect(function(selPage) {
-                            selPage.sitemapSelected.connect(function(name, label) {
-                                settings.lastVisitedPage = name
-                                console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
-
-                                // Pop the selection page first to return to this SitemapPage
-                                pageStack.pop()
-
-                                // Update the current SitemapPage in-place instead of pushing a new one
-                                page.sitemapName = name
-                                page.pageTitle = label
-
-                                // Restart SSE and re-fetch sitemap for the newly selected sitemap
-                                SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
-                                                     connection.username, connection.password)
-                                // Drop the old sitemap's rows so a failing load
-                                // shows the error instead of the previous sitemap.
-                                sitemapModel.clear()
-                                fetchSitemap()
-                            })
-                        })
-                    }
+                    onClicked: page.openNavigation()
                 }
             }
         }
@@ -544,6 +548,13 @@ Page {
                     // fetch current sitemap
                     fetchSitemap()
                 }
+            }
+
+            // Same as the burger button in the toolbar; last entry so it is
+            // the first one reached when pulling down.
+            MenuItem {
+                text: qsTr("Navigation")
+                onClicked: page.openNavigation()
             }
         }
 
