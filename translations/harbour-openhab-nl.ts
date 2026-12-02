@@ -577,10 +577,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Connection test</source>
         <translation type="unfinished"></translation>
     </message>
@@ -598,6 +594,14 @@
     </message>
     <message>
         <source>openHAB Cloud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active, checks every %1 seconds (battery low or power saving).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

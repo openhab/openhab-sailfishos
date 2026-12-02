@@ -38,7 +38,23 @@ int NotificationPoller::pollIntervalSec() const
 
 int NotificationPoller::intervalSec() const
 {
-    return m_failures > 0 ? backoffSec(m_failures) : CloudConfig::kPollIntervalSec;
+    const int regular = m_batterySaving ? CloudConfig::kPollIntervalLowBatterySec
+                                        : CloudConfig::kPollIntervalSec;
+    return m_failures > 0 ? qMax(backoffSec(m_failures), regular) : regular;
+}
+
+int NotificationPoller::lowBatteryPercent() const
+{
+    return CloudConfig::kLowBatteryPercent;
+}
+
+void NotificationPoller::setBatterySaving(bool saving)
+{
+    if (saving == m_batterySaving) return;
+    m_batterySaving = saving;
+    qDebug() << "[NotificationPoller] battery saving" << (saving ? "on" : "off")
+             << "- every" << intervalSec() << "s";
+    emit stateChanged();
 }
 
 bool NotificationPoller::polling() const

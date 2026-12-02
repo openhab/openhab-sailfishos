@@ -166,6 +166,50 @@ ApplicationWindow {
         }
     }
 
+    // Battery state from mce: below CloudConfig's threshold and not charging,
+    // or with power saving on, the poller slows down.
+    QtObject {
+        id: battery
+        property int level: -1          // percent, -1 = unknown
+        property bool charging: false
+        property bool powerSave: false
+        readonly property bool saving: powerSave
+                || (level >= 0 && level < cloudNotifications.lowBatteryPercent && !charging)
+        onSavingChanged: cloudNotifications.batterySaving = saving
+    }
+
+    DBusInterface {
+        id: mceRequest
+        bus: DBus.SystemBus
+        service: "com.nokia.mce"
+        path: "/com/nokia/mce/request"
+        iface: "com.nokia.mce.request"
+
+        function readAll() {
+            typedCall("get_battery_level", [],
+                      function(level) { battery.level = level },
+                      function() { console.warn("[App] mce: battery level not readable") })
+            typedCall("get_charger_state", [],
+                      function(state) { battery.charging = state === "on" },
+                      function() { console.warn("[App] mce: charger state not readable") })
+            typedCall("get_psm_state", [],
+                      function(active) { battery.powerSave = active },
+                      function() { console.warn("[App] mce: power saving state not readable") })
+        }
+    }
+
+    DBusInterface {
+        bus: DBus.SystemBus
+        service: "com.nokia.mce"
+        path: "/com/nokia/mce/signal"
+        iface: "com.nokia.mce.signal"
+        signalsEnabled: true
+
+        function battery_level_ind(level) { battery.level = level }
+        function charger_state_ind(state) { battery.charging = state === "on" }
+        function psm_state_ind(active) { battery.powerSave = active }
+    }
+
     // Keeps polling with the display off and wakes the device for it, as
     // long as the app runs (also as cover only).
     BackgroundJob {
@@ -468,6 +512,7 @@ ApplicationWindow {
         console.log("[Start] settings.lastVisitedPage = " + settings.lastVisitedPage)
         syncConnection()
         syncNotifications()
+        mceRequest.readAll()
         if (!_sitemapsLoaded) {
             loadAvailableSitemaps()
         }

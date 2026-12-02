@@ -12,6 +12,11 @@ namespace CloudConfig {
 // Polling interval while notifications are on. Battery test builds: 30 and 60.
 constexpr int kPollIntervalSec = 60;
 
+// Polling interval while the battery is low (below kLowBatteryPercent and not
+// charging) or power saving mode is on.
+constexpr int kPollIntervalLowBatterySec = 300;
+constexpr int kLowBatteryPercent = 20;
+
 // Waits after failed polls (offline, server error); the last one repeats.
 constexpr int kBackoffSec[] = { 60, 120, 300, 900 };
 constexpr int kBackoffSteps = sizeof(kBackoffSec) / sizeof(kBackoffSec[0]);

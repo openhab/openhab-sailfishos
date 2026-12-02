@@ -30,6 +30,8 @@ The documentation is available at [www.openhab.org/docs/](https://www.openhab.or
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
 - Notifications when a CoverAction or NFC command fails
+- Remote access via openHAB Cloud (myopenhab.org or self-hosted): the app uses the local server when it is reachable and switches to the remote server otherwise
+- Notifications from openHAB rules (`sendNotification`, `sendBroadcastNotification`) via openHAB Cloud while the app is running, with a notification history and opening the notification's target on tap
 - NFC Tag support: Write item commands or sitemap pages to NFC tags and trigger them by laying the tag on your phone - compatible with tags written by the openHAB Android app (NFC Forum Type 2 tags like NTAG21x; Type 5 tags like ICODE SLIX are not supported by Sailfish OS)
 
 <img src="docs/images/main-ui.png" alt="Main UI" width=200px> <img src="docs/images/sitemap-1.png" alt="sitemap view" width=200px> <img src="docs/images/sitemap-2.png" alt="Sitemap view" width=200px>
@@ -43,8 +45,7 @@ For more screenshots, see [docs/images/](docs/images/) in the GitHub repository.
 
 ## Roadmap
 
-- Add support for remote access (via openHAB cloud)
-- Add App Notifications (via openHAB cloud)
+- Notifications while the app is closed and real push via UnifiedPush (openHAB add-on)
 - Add support for openHAB tiles (HABPanel, Basic UI, etc.)
 - Add support for widget-confirm-button via Sitemap
 - Show Item History (context menu on item in sitemap)

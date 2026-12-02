@@ -16,7 +16,8 @@ class QNetworkReply;
  * It does not keep time itself. Whoever drives it calls pollNow(): in the
  * app a Nemo.KeepAlive BackgroundJob every `intervalSec` (which also wakes
  * the device from suspend), plus once when the app comes to the foreground.
- * After a failure `intervalSec` grows (backoff), so the caller slows down.
+ * After a failure `intervalSec` grows (backoff), so the caller slows down;
+ * with `batterySaving` set (battery low, power saving) it is longer as well.
  *
  * A poll first asks for the newest entry only (a few hundred bytes) and loads
  * the last 20 just when that one is new.
@@ -32,6 +33,10 @@ class NotificationPoller : public QObject
     Q_PROPERTY(int intervalSec READ intervalSec NOTIFY stateChanged)
     // Regular interval, for texts in the UI.
     Q_PROPERTY(int pollIntervalSec READ pollIntervalSec CONSTANT)
+    // Battery low or power saving: polls every kPollIntervalLowBatterySec.
+    Q_PROPERTY(bool batterySaving READ batterySaving WRITE setBatterySaving NOTIFY stateChanged)
+    // Battery level (percent) below which batterySaving is set.
+    Q_PROPERTY(int lowBatteryPercent READ lowBatteryPercent CONSTANT)
     // true while the poller wants to be called (active or retrying).
     Q_PROPERTY(bool polling READ polling NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -45,6 +50,9 @@ public:
     int pollIntervalSec() const;
     bool polling() const;
     bool busy() const { return m_step != Idle; }
+    bool batterySaving() const { return m_batterySaving; }
+    void setBatterySaving(bool saving);
+    int lowBatteryPercent() const;
 
     /** Plain-text password. Starts a poll right away when switched on. */
     Q_INVOKABLE void configure(bool enabled, const QString &cloudUrl,
@@ -98,6 +106,7 @@ private:
     int m_generation = 0;
     bool m_fullWanted = false;     // refresh() asked for the long list
     bool m_fullRunning = false;    // this poll fetches the long list
+    bool m_batterySaving = false;
 };
 
 #endif // NOTIFICATIONPOLLER_H

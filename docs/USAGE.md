@@ -29,6 +29,8 @@ The app follows the basic principles of the other openHAB UIs, like Basic UI, an
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
 - Notifications when a CoverAction or NFC command fails
+- Remote access via openHAB Cloud, with automatic switching between local and remote server
+- Notifications from openHAB rules via openHAB Cloud while the app is running, with a notification history
 - NFC Tag support: Write item commands or sitemap pages to NFC tags and trigger them by laying the tag on your phone - compatible with tags written by the openHAB Android app (see [Supported tags](#supported-tags))
 
 <div class="row">
@@ -61,6 +63,48 @@ Example:
 
 - Username: The username of your openHAB user (if authentication is enabled on your openHAB server).
 - Password: The password of your openHAB user (if authentication is enabled on your openHAB server). Your password will be saved obfuscated on your device and is not shared with anyone.
+
+#### Remote Server (openHAB Cloud)
+
+Access your openHAB instance from outside your home network via [openHAB Cloud](https://www.openhab.org/addons/integrations/openhabcloud/) (eg. myopenhab.org or a self-hosted openHAB Cloud).
+
+- Use remote server: Enables the remote connection.
+- URL: The address of your openHAB Cloud, eg. `https://myopenhab.org`.
+- Username: The e-mail address of your openHAB Cloud account.
+- Password: The password of your openHAB Cloud account. It is saved obfuscated on your device.
+
+The app prefers the local server: if it is reachable, it is used; otherwise the app switches to the remote server.
+The choice is checked again when the network changes and when the app comes to the foreground.
+The connection in use is shown in the settings and at the top of the navigation page.
+In Demo Mode, the remote server is not used.
+
+#### Connection test
+
+"Test connection" checks the local and the remote server and shows the result for each of them, eg. whether the server is reachable or the login failed.
+
+### Notifications
+
+Shows messages from your openHAB rules as Sailfish OS notifications.
+
+- Source: Where the notifications come from. Currently "Off" or "openHAB Cloud".
+
+With "openHAB Cloud", the app fetches the messages sent with `sendNotification("<your cloud e-mail>", ...)` and `sendBroadcastNotification(...)` from your openHAB Cloud account.
+This needs the remote server (see above) to be set up, also if you are at home.
+
+Things to know:
+
+- The app checks for new messages every 60 seconds while it is running - also if it is only shown as cover in the background and the display is off.
+  When the battery is below 20% and not charging, or power saving mode is on, it checks every 5 minutes.
+  If the app is closed, there are no notifications.
+- Important messages (tag or severity `critical` or `alarm`) are shown with higher priority.
+- `hideNotificationByReferenceId` / `hideNotificationByTag` close the matching notification. A new message with the same reference ID replaces the shown one.
+- Tapping a notification opens its target (`onClickAction`):
+  - `ui:/basicui/app?sitemap=<name>&w=<page>`: the sitemap page
+  - `ui:navigate:/page/<id>` or `ui:/<path>`: the Main UI at this page
+  - `https://...`: the web browser
+  - without a target, the app is brought to the front.
+- Example rule (DSL):
+  `sendNotification("you@example.com", "Window open", "window", "warning", "Living room", "window-lr", "ui:/basicui/app?sitemap=home", null, null, null, null)`
 
 ### NFC
 
@@ -114,7 +158,7 @@ You can also use one item only, just leave the other item configuration empty.
 
 ## Navigation, Main UI and Sitemap Usage
 
-Tap the hamburger menu at the top right to open the menu and navigate to the Main UI, sitemaps, "Write NFC Tag" or settings.
+Tap the hamburger menu at the top right (Main UI) or use "Navigation" in the pull-down menu (sitemaps) to navigate to the Main UI, sitemaps, "Write NFC Tag", notifications or settings.
 
 <div class="row">
   <img src="images/main-ui.png" alt="Main UI" width="200">
@@ -133,6 +177,20 @@ Pull-Down: Use the native [Pulley Menu](https://docs.sailfishos.org/Develop/Apps
 Long press on an item: Opens the context menu of the item (Switch, Switches with Button-Mappings, Selections, Rollershutter, Setpoint, Input, Buttongrid):
 
 - Write Command to NFC Tag: Writes a command of this item to an NFC tag (see [NFC Tags](#nfc-tags)).
+
+## Notification History
+
+"Notifications" in the navigation lists the last 50 notifications, newest first - also offline.
+The number next to the entry shows how many are unread; opening the page marks them as read.
+
+- Tap an entry: Opens its target (see [Notifications](#notifications)); without a target, the full text is shown.
+- Long press: "Show full text" and "Remove" (only on this device).
+- Entries closed by `hideNotification` stay in the list, greyed out.
+
+Pull-Down:
+
+- Refresh: Loads the last 50 notifications from openHAB Cloud.
+- Clear history: Removes all entries on this device. They do not come back with "Refresh".
 
 ## NFC Tags
 

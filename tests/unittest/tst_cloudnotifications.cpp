@@ -174,6 +174,7 @@ private slots:
 
     // NotificationPoller
     void backoff();
+    void batterySaving_slowsDown();
     void poller_offAndNoRemote();
     void poller_firstPollThenNewMessage();
     void poller_newestKnown_skipsFullFetch();
@@ -574,6 +575,22 @@ void tst_CloudNotifications::backoff()
     QCOMPARE(NotificationPoller::backoffSec(2), 120);
     QCOMPARE(NotificationPoller::backoffSec(4), 900);
     QCOMPARE(NotificationPoller::backoffSec(10), 900);
+}
+
+void tst_CloudNotifications::batterySaving_slowsDown()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    NotificationPoller poller(&store);
+    QSignalSpy changed(&poller, &NotificationPoller::stateChanged);
+    QCOMPARE(poller.intervalSec(), CloudConfig::kPollIntervalSec);
+    poller.setBatterySaving(true);
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(poller.intervalSec(), CloudConfig::kPollIntervalLowBatterySec);
+    poller.setBatterySaving(true);      // unchanged: no signal
+    QCOMPARE(changed.count(), 1);
+    poller.setBatterySaving(false);
+    QCOMPARE(poller.intervalSec(), CloudConfig::kPollIntervalSec);
 }
 
 void tst_CloudNotifications::poller_offAndNoRemote()

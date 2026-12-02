@@ -35,7 +35,7 @@ Dialog {
             return qsTr("Notifications from openHAB Cloud need the remote server above.")
         switch (source) {
         case "cloud":
-            return qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+            return qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.").arg(cloudNotifications.pollIntervalSec)
         default:
             return qsTr("Shows messages of openHAB rules as notifications. Choose where they come from.")
         }
@@ -43,7 +43,9 @@ Dialog {
 
     function notificationStatusText() {
         switch (cloudNotifications.state) {
-        case "active":       return qsTr("Active, checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+        case "active":       return cloudNotifications.batterySaving
+                                    ? qsTr("Active, checks every %1 seconds (battery low or power saving).").arg(cloudNotifications.intervalSec)
+                                    : qsTr("Active, checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
         case "error":        return qsTr("Not reachable (%1), next try in %2 seconds.")
                                     .arg(cloudNotifications.lastError).arg(cloudNotifications.intervalSec)
         case "unauthorized": return qsTr("Login failed. Check user name and password of the remote server.")
