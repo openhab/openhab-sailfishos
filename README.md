@@ -20,6 +20,16 @@ The documentation is available at [www.openhab.org/docs/](https://www.openhab.or
 <a href="https://github.com/openhab/openhab-sailfishos/releases"><img src="docs/images/get-it-on-logos/direct-rpm-download.png" alt="Direct RPM Download" height="55"></a>
 </p>
 
+### Add to Harpoon
+
+[Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon) installs Sailfish OS apps straight from their repository and keeps them up to date. In Harpoon, pull down, choose **Add app** and then **Scan QR code**:
+
+<p align="center">
+<a href="https://github.com/JuhaniLehtimaeki/Harpoon"><img src="docs/images/add-to-harpoon.png" alt="QR code: https://github.com/openhab/openhab-sailfishos" width="200"></a>
+</p>
+
+The code contains the repository address, `https://github.com/openhab/openhab-sailfishos` - you can also type or paste it into **Add app**.
+
 ## Features
 
 - Demo Mode: Explore the app without connecting to an openHAB server

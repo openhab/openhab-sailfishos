@@ -1,5 +1,8 @@
 name: Build App
 
+env:
+  sdkVersion: "5.0.0.43"
+
 on:
   push:
     branches-ignore:
@@ -20,6 +23,7 @@ on:
   workflow_dispatch:
 
 jobs:
+
   # ──────────────────────────────────────────────
   # Build job – CI only, runs on feature branch pushes and PRs
   # Never runs on direct pushes to main (releases are handled by release.yaml)
@@ -43,11 +47,52 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      # The Sailfish OS platform SDK docker image is several GB per arch.
+      # Remove preinstalled toolchains we don't need, otherwise the runner
+      # runs out of disk space ("No space left on device").
+      - name: Free disk space
+        run: |
+          echo "Disk usage before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet \
+                      /usr/local/lib/android \
+                      /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost \
+                      /usr/local/lib/node_modules
+          sudo docker image prune -af || true
+          echo "Disk usage after cleanup:"
+          df -h /
+
+      # Read Version/Release from the spec BEFORE it is modified below.
+      # These values name the artifact and the snapshot pre-release.
+      - name: Read version from spec
+        run: |
+          echo "SPEC_VERSION=$(grep '^Version:' rpm/harbour-openhab.spec | awk '{print $2}')" >> "$GITHUB_ENV"
+          echo "SPEC_RELEASE=$(grep '^Release:' rpm/harbour-openhab.spec | awk '{print $2}')" >> "$GITHUB_ENV"
+
+      # Snapshot builds get a unique, increasing RPM release number so that
+      # the installer recognises every new build as an update:
+      #   spec Release 1 → snapshot release 0.<run_number>  (e.g. 0.5-0.212)
+      # It sorts ABOVE the previous final release (0.5-0) and BELOW the
+      # upcoming final release (0.5-1), so the real release still installs
+      # as an update over any snapshot.
+      - name: Set snapshot build number
+        if: github.event_name != 'pull_request' && github.ref_type == 'branch' && github.ref_name != 'main'
+        run: |
+          SNAP_RELEASE="$(( SPEC_RELEASE - 1 )).${{ github.run_number }}"
+          sed -i "s/^Release:.*/Release:    ${SNAP_RELEASE}/" rpm/harbour-openhab.spec
+          echo "--> Snapshot RPM release: ${SPEC_VERSION}-${SNAP_RELEASE}"
+
       - name: Build RPM package
         uses: coderus/github-sfos-build@sfos5
         with:
-          release: 5.0.0.43
+          release: ${{ env.sdkVersion }}
           arch: ${{ matrix.arch }}
+
+      - name: Disk usage after build
+        if: always()
+        run: df -h /
 
       - name: "Harbour compliance check and Buildoutput"
         uses: ./.github/actions/checks
@@ -57,11 +102,9 @@ jobs:
       - name: Determine artifact name
         id: artifact-name
         run: |
-          VERSION=$(grep '^Version:' rpm/harbour-openhab.spec | awk '{print $2}')
-          RELEASE_NUM=$(grep '^Release:' rpm/harbour-openhab.spec | awk '{print $2}')
-          NAME="harbour-openhab-${VERSION}-${RELEASE_NUM}-SNAPSHOT.${{ matrix.arch }}.rpm"
+          NAME="harbour-openhab-${SPEC_VERSION}-${SPEC_RELEASE}-SNAPSHOT.${{ matrix.arch }}.rpm"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
-          echo "📦 Artifact name: ${NAME}"
+          echo "--> Artifact name: ${NAME}"
 
       - name: Upload RPM artifacts
         uses: actions/upload-artifact@v4
@@ -73,3 +116,111 @@ jobs:
             !RPMS/*-debugsource-*.rpm
           retention-days: 30
           if-no-files-found: error
+
+  # ──────────────────────────────────────────────
+  # Snapshot job – publishes the built RPMs as a GitHub pre-release
+  # Runs after a successful build on every non-main branch (no PRs).
+  #
+  # Pre-release / tag name: <Version>-<Release>-SNAPSHOT  (e.g. 0.5-1-SNAPSHOT)
+  #   • does not exist yet → it is created
+  #   • exists already     → tag is moved to the current commit, the RPMs
+  #                          are replaced and the description is rewritten
+  # Assets are plain .rpm files (no ZIP), one per architecture.
+  # Note: all branches with the same spec version share ONE pre-release –
+  # the most recent build of any branch wins.
+  # ──────────────────────────────────────────────
+  snapshot:
+    name: Publish snapshot pre-release
+    needs: [build]
+    if: github.event_name != 'pull_request' && github.ref_type == 'branch' && github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Serialise snapshot publishing so two branch pushes cannot interleave
+    concurrency:
+      group: snapshot-release
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Determine snapshot name
+        id: info
+        run: |
+          VERSION=$(grep '^Version:' rpm/harbour-openhab.spec | awk '{print $2}')
+          RELEASE_NUM=$(grep '^Release:' rpm/harbour-openhab.spec | awk '{print $2}')
+          TAG="${VERSION}-${RELEASE_NUM}-SNAPSHOT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "--> Snapshot pre-release: ${TAG}"
+
+      - name: Download RPM artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: snapshot-download
+          pattern: harbour-openhab-*-SNAPSHOT.*
+          merge-multiple: true
+
+      - name: Prepare assets and description
+        env:
+          TAG: ${{ steps.info.outputs.tag }}
+        run: |
+          mkdir -p snapshot-rpms
+          # harbour-openhab-0.5-0.212.aarch64.rpm → harbour-openhab-0.5-1-SNAPSHOT.aarch64.rpm
+          find snapshot-download -name '*.rpm' -type f | while read -r f; do
+            base=$(basename "$f" .rpm)
+            arch="${base##*.}"
+            cp "$f" "snapshot-rpms/harbour-openhab-${TAG}.${arch}.rpm"
+          done
+          ls -lh snapshot-rpms/
+          [ -n "$(ls -A snapshot-rpms)" ] || { echo "::error::No RPMs found"; exit 1; }
+
+          BUILD_TIME=$(TZ=Europe/Berlin date '+%d.%m.%Y %H:%M:%S %Z')
+          {
+            echo "> ⚠️ **Automatic snapshot build** – not a release. May be unstable."
+            echo
+            echo "**Build:** ${BUILD_TIME}"
+            echo "**Branch:** \`${GITHUB_REF_NAME}\`"
+            echo "**Commit:** [\`${GITHUB_SHA::7}\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA})"
+            echo
+            echo "### Commit message"
+            echo
+            echo '```'
+            git log -1 --format=%B "${GITHUB_SHA}"
+            echo '```'
+          } > notes.md
+          cat notes.md
+
+      - name: Create or update pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.info.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" &>/dev/null; then
+            echo "--> Pre-release ${TAG} exists – updating"
+
+            # Move the tag to the commit of this build
+            gh api -X PATCH "repos/${REPO}/git/refs/tags/${TAG}" \
+              -f sha="${GITHUB_SHA}" -F force=true > /dev/null
+
+            # Upload new RPMs first (same names are overwritten) …
+            gh release upload "$TAG" snapshot-rpms/*.rpm --repo "$REPO" --clobber
+
+            # … then remove any leftover assets that are not part of this build
+            gh release view "$TAG" --repo "$REPO" --json assets -q '.assets[].name' \
+              | while read -r asset; do
+                  if [ ! -f "snapshot-rpms/${asset}" ]; then
+                    echo "Removing old asset: ${asset}"
+                    gh release delete-asset "$TAG" "$asset" --repo "$REPO" -y
+                  fi
+                done
+
+            gh release edit "$TAG" --repo "$REPO" \
+              --title "$TAG" --notes-file notes.md --prerelease
+          else
+            echo "--> Creating pre-release ${TAG}"
+            gh release create "$TAG" snapshot-rpms/*.rpm --repo "$REPO" \
+              --title "$TAG" --notes-file notes.md --prerelease \
+              --target "${GITHUB_SHA}"
+          fi
