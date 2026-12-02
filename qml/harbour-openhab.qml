@@ -8,6 +8,7 @@ import "components"
 import "base/utilities/SitemapLoader.js" as SitemapLoader
 import "base/utilities/NfcUri.js" as NfcUri
 import "base/utilities/OpenHabApi.js" as OpenHabApi
+import "base/utilities/ClickTarget.js" as ClickTarget
 
 ApplicationWindow {
     id: appWindow
@@ -86,8 +87,35 @@ ApplicationWindow {
                     "urgency": m.critical ? "critical" : "normal",
                     "referenceId": m.referenceId,
                     "tag": m.tag,
+                    "onClick": ClickTarget.hasClickTarget(m.onClick) ? m.onClick : "",
                     "alert": true
                 })
+        }
+    }
+
+    /**
+     * Opens the on-click target of a cloud notification: sitemap page,
+     * Main UI page or web page. Without a usable target only the app comes up.
+     */
+    function openClickTarget(onClick) {
+        var target = ClickTarget.parseClickTarget(onClick)
+        console.log("[App] open click target: " + target.kind)
+        switch (target.kind) {
+        case "url":
+            Qt.openUrlExternally(target.url)
+            break
+        case "sitemap":
+            appWindow.activate()
+            openSitemapPath(target.path, target.rootSitemap)
+            break
+        case "mainui":
+            appWindow.activate()
+            settings.lastVisitedPage = "MainUiPage"
+            pageStack.replaceAbove(null, Qt.resolvedUrl("pages/MainUiPage.qml"),
+                                   { "startPath": target.path })
+            break
+        default:
+            appWindow.activate()
         }
     }
 
@@ -121,11 +149,20 @@ ApplicationWindow {
         iface: "org.openhab.harbouropenhab"
         xml: '  <interface name="org.openhab.harbouropenhab">' +
              '    <method name="activate"/>' +
+             '    <method name="openTarget">' +
+             '      <arg name="onClick" type="s" direction="in"/>' +
+             '    </method>' +
              '  </interface>'
 
         function activate() {
             console.log("[App] notification tapped")
             appWindow.activate()
+        }
+
+        // Tap on a cloud notification with an on-click target.
+        function openTarget(onClick) {
+            console.log("[App] notification tapped, on-click: " + onClick)
+            appWindow.openClickTarget(onClick)
         }
     }
 
@@ -316,7 +353,7 @@ ApplicationWindow {
         if (tag.kind === "item") {
             _nfcRunItemCommand(tag)
         } else if (tag.kind === "sitemap") {
-            _nfcOpenSitemap(tag)
+            openSitemapPath(tag.path, tag.rootSitemap)
         }
     }
 
@@ -373,17 +410,21 @@ ApplicationWindow {
             })
     }
 
-    function _nfcOpenSitemap(tag) {
-        OpenHabApi.checkSitemapPath(settings.apiConfig(), tag.path,
+    /**
+     * Opens a sitemap page, `path` as behind /rest/sitemaps ("/demo" or
+     * "/demo/0100"). Used by NFC tags and notification on-click targets.
+     */
+    function openSitemapPath(path, rootSitemap) {
+        OpenHabApi.checkSitemapPath(settings.apiConfig(), path,
             function() {
-                var isSub = NfcUri.isSubPagePath(tag.path)
+                var isSub = NfcUri.isSubPagePath(path)
                 // Navigate to whatever the tag points at, but persist only the
                 // root sitemap: a subpage in lastVisitedPage would make every
                 // cold start land there, permanently without SSE.
                 var target = isSub
-                        ? connection.baseUrl + "/rest/sitemaps" + tag.path
-                        : tag.rootSitemap
-                settings.lastVisitedPage = tag.rootSitemap
+                        ? connection.baseUrl + "/rest/sitemaps" + path
+                        : rootSitemap
+                settings.lastVisitedPage = rootSitemap
 
                 // A sitemap tag says "show me this page", so bring the window
                 // up front -- otherwise the navigation happens invisibly behind
@@ -396,7 +437,7 @@ ApplicationWindow {
                 pageStack.clear()
                 if (isSub) {
                     pageStack.push(Qt.resolvedUrl("pages/SitemapPage.qml"),
-                                   { "sitemapName": tag.rootSitemap },
+                                   { "sitemapName": rootSitemap },
                                    PageStackAction.Immediate)
                 }
                 pageStack.push(Qt.resolvedUrl("pages/SitemapPage.qml"),

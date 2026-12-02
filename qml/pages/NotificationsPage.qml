@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../base/utilities/ClickTarget.js" as ClickTarget
 
 /**
  * History of the notifications from openHAB Cloud, newest first. Kept
@@ -90,14 +91,25 @@ Page {
 
             property bool expanded: false
             readonly property bool fresh: notificationsPage.isNew(model.notificationId, model.read)
+            readonly property bool hasTarget: ClickTarget.hasClickTarget(model.onClick)
 
             contentHeight: entryColumn.height + 2 * Theme.paddingMedium
             // Closed by hideNotification: kept, but greyed out.
             opacity: model.hidden ? Theme.opacityLow : 1.0
 
-            onClicked: expanded = !expanded
+            // With an on-click target, tapping opens it (like the system
+            // notification); the full text is then in the context menu.
+            onClicked: {
+                if (hasTarget) appWindow.openClickTarget(model.onClick)
+                else expanded = !expanded
+            }
 
             menu: ContextMenu {
+                MenuItem {
+                    visible: entryItem.hasTarget
+                    text: entryItem.expanded ? qsTr("Show less") : qsTr("Show full text")
+                    onClicked: entryItem.expanded = !entryItem.expanded
+                }
                 MenuItem {
                     text: qsTr("Remove")
                     onClicked: {

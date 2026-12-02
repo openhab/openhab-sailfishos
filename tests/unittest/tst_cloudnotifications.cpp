@@ -58,11 +58,17 @@ private slots:
         while (QTcpSocket *socket = m_server.nextPendingConnection()) {
             connect(socket, &QTcpSocket::readyRead, this, [this, socket]() {
                 m_buffers[socket] += socket->readAll();
-                const QByteArray &buf = m_buffers[socket];
+                const QByteArray buf = m_buffers.value(socket);
                 if (!buf.contains("\r\n\r\n")) return;
+                // Dropped right away: a later socket may get the same address
+                // and must not see this request again.
+                m_buffers.remove(socket);
                 handle(socket, buf);
             });
-            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            connect(socket, &QTcpSocket::disconnected, this, [this, socket]() {
+                m_buffers.remove(socket);
+                socket->deleteLater();
+            });
         }
     }
 

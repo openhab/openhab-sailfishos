@@ -266,6 +266,14 @@
         <source>Settings</source>
         <translation type="unfinished">Einstellungen</translation>
     </message>
+    <message>
+        <source>Show less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show full text</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Settings</name>

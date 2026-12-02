@@ -61,6 +61,7 @@ DISTFILES += qml/harbour-openhab.qml \
     qml/components/SitemapPullDownMenu.qml \
     qml/base/Settings.qml \
     qml/base/data/item-commands.json \
+    qml/base/utilities/ClickTarget.js \
     qml/base/utilities/NfcUri.js \
     qml/base/utilities/OpenHabApi.js \
     qml/base/utilities/SitemapLoader.js \

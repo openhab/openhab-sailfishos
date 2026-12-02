@@ -9,7 +9,11 @@ Page {
 
     Settings { id: settings }
 
-    // Address the WebView was last pointed at.
+    // Path inside the Main UI to open, e.g. "/page/windows" (on-click of a
+    // cloud notification). Empty: the start page.
+    property string startPath: ""
+
+    // Address the WebView was last pointed at (server part, without path).
     property string _loadedUrl: ""
     // Login prompts answered for the current load. Capped, so wrong
     // credentials do not end in a loop of rejected logins.
@@ -19,7 +23,11 @@ Page {
     function loadMainUi() {
         _loadedUrl = connection.mainUiUrl
         _authAnswers = 0
-        webView.url = connection.mainUiUrl
+        var base = connection.mainUiUrl
+        while (startPath !== "" && base.charAt(base.length - 1) === "/") {
+            base = base.substring(0, base.length - 1)
+        }
+        webView.url = base + startPath
     }
 
     function hostOf(url) {

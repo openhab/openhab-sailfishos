@@ -23,6 +23,7 @@
 - ADDED: Navigation entry in the sitemap pull-down menu
 - CHANGED: Notification source is selected in a list (prepared for further sources)
 - ADDED: Notification history, with unread counter
+- ADDED: Tapping a notification opens its target (sitemap, Main UI page or web page)
 
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)
@@ -34,7 +35,7 @@
 - ADDED: Centralized OpenHabApi service to handle API calls centrally.
 - FIX: Added missing runtime Requires: sailfish-components-webview-qt5-popups, sailfish-components-webview-qt5-pickers to the RPM spec file (Main UI could not be loaded without them, eg. in the emulator).
 
-* Tue May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-2
+* Thu May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-2
 - CHANGED: translations migrated to crowdin.com
 - FIX: Added trigger when settings are changed, to update coverpage item states immediately.
 - ADDED: Translation remark in settings page.

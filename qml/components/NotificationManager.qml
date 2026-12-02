@@ -98,6 +98,8 @@ Item {
      *                 referenceId   -- replaces a shown notification with the
      *                                  same reference id, see close()
      *                 tag           -- kept for close()
+     *                 onClick       -- openHAB on-click; tapping opens it
+     *                                  (appWindow.openClickTarget)
      *                 alert         -- like a chat message: turns the display
      *                                  on, shows on the lock screen, sound
      *                                  and vibration (openHAB Cloud messages)
@@ -127,6 +129,19 @@ Item {
             notificationHints.set(n, "x-nemo-display-on", true)
             notificationHints.set(n, "x-nemo-priority", 120)
             notificationHints.set(n, "x-nemo-feedback", "chat")
+        }
+        if (options.onClick) {
+            // Tapping opens the target (sitemap, Main UI page, web page)
+            // instead of only bringing the app up.
+            n.remoteActions = [ {
+                "name": "default",
+                "displayName": "",
+                "service": "org.openhab.harbour-openhab",
+                "path": "/org/openhab/harbouropenhab",
+                "iface": "org.openhab.harbouropenhab",
+                "method": "openTarget",
+                "arguments": [ options.onClick ]
+            } ]
         }
         n.referenceId = options.referenceId || ""
         n.tag = options.tag || ""
