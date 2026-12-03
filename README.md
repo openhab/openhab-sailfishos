@@ -37,6 +37,7 @@ The code contains the repository address, `https://github.com/openhab/openhab-sa
 - Display your Main UI Webview
 - Display your sitemaps and widgets and control your devices from your mobile device
 - Supported widgets/element-types within sitemap: Frame, Text, Group, Switch, Switches with Button-Mappings, Selections, Slider, Rollershutter, Colorpicker, Setpoint, Image, Mapview, Input, Webview, Video, Colortemperaturepicker, Buttongrid, Chart
+- Confirmation dialog before a command is sent, if the sitemap element asks for it (`confirmCmd`, openHAB 5.3 or later)
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
 - Notifications when a CoverAction or NFC command fails
@@ -57,7 +58,6 @@ For more screenshots, see [docs/images/](docs/images/) in the GitHub repository.
 
 - Notifications while the app is closed and real push via UnifiedPush (openHAB add-on)
 - Add support for openHAB tiles (HABPanel, Basic UI, etc.)
-- Add support for widget-confirm-button via Sitemap
 - Show Item History (context menu on item in sitemap)
 
 ## Contributing to the project

@@ -12,7 +12,9 @@ import "../base/utilities/ColorUtils.js" as ColorUtils
 //   4. Brightness slider           – Silica Slider for fine adjustment
 //   5. Preset color grid           – quick-select from common colors
 //
-// Commands are sent automatically (debounced) as the user interacts.
+// Commands are sent automatically (debounced) as the user interacts --
+// unless the widget requires confirmation (confirmMessage), then only via
+// the "Send color" button and the confirmation dialog.
 // ════════════════════════════════════════════════════════════════════════
 
 Page {
@@ -77,28 +79,51 @@ Page {
     Timer {
         id: sendTimer
         interval: 300
-        onTriggered: {
-            if (itemName === "") return;
-            var cmd = Math.round(currentHue) + ","
-                    + Math.round(currentSaturation) + ","
-                    + Math.round(currentBrightness);
-            //console.log("[ColorPicker] Sending command: " + cmd + " to " + itemName);
-            var xhr = new XMLHttpRequest();
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState === XMLHttpRequest.DONE) {
-                    //console.log("[ColorPicker] Response: " + xhr.status);
-                }
-            };
-            xhr.open("POST", baseUrl + "/rest/items/" + itemName, true);
-            xhr.setRequestHeader("Content-Type", "text/plain");
-            if (username && username !== "" && password && password !== "") {
-                xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(username + ":" + password))
+        onTriggered: sendColor()
+    }
+
+    function currentCommand() {
+        return Math.round(currentHue) + ","
+             + Math.round(currentSaturation) + ","
+             + Math.round(currentBrightness);
+    }
+
+    // ── Confirmation (sitemap parameter confirmCmd, openHAB 5.3+) ──
+    // When set, nothing is sent while picking; the "Send color" button asks
+    // first and sends the color shown.
+    property string confirmMessage: ""
+    readonly property bool needsConfirm: confirmMessage !== ""
+
+    function confirmAndSend() {
+        var cmd = currentCommand();
+        var dlg = pageStack.push(Qt.resolvedUrl("ConfirmCommandDialog.qml"), {
+            "message": confirmMessage,
+            "widgetLabel": itemLabel,
+            "commandText": cmd
+        });
+        dlg.accepted.connect(function() { sendColor(cmd); });
+    }
+
+    function sendColor(command) {
+        if (itemName === "") return;
+        var cmd = command || currentCommand();
+        //console.log("[ColorPicker] Sending command: " + cmd + " to " + itemName);
+        var xhr = new XMLHttpRequest();
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                //console.log("[ColorPicker] Response: " + xhr.status);
             }
-            xhr.send(cmd);
+        };
+        xhr.open("POST", baseUrl + "/rest/items/" + itemName, true);
+        xhr.setRequestHeader("Content-Type", "text/plain");
+        if (username && username !== "" && password && password !== "") {
+            xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(username + ":" + password))
         }
+        xhr.send(cmd);
     }
 
     function colorChanged() {
+        if (needsConfirm) return;   // sent via the "Send color" button
         console.log("[ColorPicker] colorChanged → scheduling send (H=" + Math.round(currentHue)
                     + " S=" + Math.round(currentSaturation) + " B=" + Math.round(currentBrightness) + ")");
         sendTimer.restart();
@@ -140,6 +165,14 @@ Page {
                                 ? Qt.rgba(1, 1, 1, 0.25)
                                 : Qt.rgba(0, 0, 0, 0.4)
                 }
+            }
+
+            // Only with confirmCmd: colors are not sent while picking
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: needsConfirm
+                text: qsTr("Send color")
+                onClicked: confirmAndSend()
             }
 
             // ── 2. Hue Strip ─────────────────────────────────────────

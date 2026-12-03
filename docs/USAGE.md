@@ -26,6 +26,7 @@ The app follows the basic principles of the other openHAB UIs, like Basic UI, an
 - Display your Main UI Webview
 - Display your sitemaps and widgets and control your devices from your mobile device
 - Supported widgets/element-types within sitemap: Frame, Text, Group, Switch, Switches with Button-Mappings, Selections, Slider, Rollershutter, Colorpicker, Setpoint, Image, Mapview, Input, Webview, Video, Colortemperaturepicker, Buttongrid, Chart
+- Confirmation dialog before a command is sent (`confirmCmd`, openHAB 5.3 or later)
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
 - Notifications when a CoverAction or NFC command fails
@@ -177,6 +178,22 @@ Pull-Down: Use the native [Pulley Menu](https://docs.sailfishos.org/Develop/Apps
 Long press on an item: Opens the context menu of the item (Switch, Switches with Button-Mappings, Selections, Rollershutter, Setpoint, Input, Buttongrid):
 
 - Write Command to NFC Tag: Writes a command of this item to an NFC tag (see [NFC Tags](#nfc-tags)).
+
+### Confirm commands
+
+With openHAB 5.3 or later, a sitemap element can ask for confirmation before its command is sent, using the `confirmCmd` parameter:
+
+```text
+Switch item=GarageDoor confirmCmd=true
+Switch item=Alarm label="Alarm" confirmCmd=[!= ON]
+Switch item=Heating confirmCmd=[Window == OPEN="Window is open - switch heating anyway?"]
+```
+
+`confirmCmd=true` always asks, a rule (same syntax as `visibility`) only asks when the condition is met; text after `=` replaces the default question. The app then shows a dialog with the question and the command, and sends it only after "Send". Cancelling a slider or the color temperature picker moves it back to the item's state. On a Colorpicker element with `confirmCmd`, colors are not sent while picking; use "Send color" instead.
+
+Supported elements: Switch (also with mappings and Rollershutter buttons), Selection, Input, Slider, Setpoint, Colorpicker, Colortemperaturepicker and Buttongrid (inline buttons and nested `Button` elements).
+
+The app loads the page again about one second after each command, so rules that depend on the item's own state are up to date. Rules that depend on items changed elsewhere are only re-evaluated when the page is loaded again ("Refresh Sitemap" or opening the page).
 
 ## Notification History
 

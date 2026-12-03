@@ -52,6 +52,7 @@ DISTFILES += qml/harbour-openhab.qml \
     qml/pages/SelectionPage.qml \
     qml/pages/ColorPickerPage.qml \
     qml/pages/InputDialog.qml \
+    qml/pages/ConfirmCommandDialog.qml \
     qml/pages/NfcPage.qml \
     qml/pages/NotificationsPage.qml \
     qml/pages/NfcWritePage.qml \

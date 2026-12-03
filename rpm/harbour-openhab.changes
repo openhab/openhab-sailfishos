@@ -25,6 +25,8 @@
 - ADDED: Notification history, with unread counter
 - ADDED: Tapping a notification opens its target (sitemap, Main UI page or web page)
 - ADDED: Notifications are checked less often when the battery is low or power saving is on
+- ADDED: Confirmation dialog for sitemap commands (confirmCmd, openHAB 5.3 and later)
+- ADDED: Buttongrid shows nested Button elements
 
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)
