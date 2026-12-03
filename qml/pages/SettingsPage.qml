@@ -63,6 +63,8 @@ Dialog {
             { "name": "icon-cover-play", "label": qsTr("On") },
             { "name": "icon-cover-pause", "label": qsTr("Off") },
             { "name": "icon-cover-cancel", "label": qsTr("Stop") },
+            { "name": "icon-cover-previous", "label": qsTr("Previous") },
+            { "name": "icon-cover-next", "label": qsTr("Next") },
             { "name": "icon-cover-timer", "label": qsTr("Timer") },
             { "name": "icon-cover-favorite", "label": qsTr("Favorite") },
             { "name": "icon-cover-location", "label": qsTr("Location") },

@@ -29,6 +29,8 @@ CoverBackground {
         if (c === "STOP") return "image://theme/icon-cover-cancel"
         if (c === "REFRESH" || c === "UPDATE") return "image://theme/icon-cover-refresh"
         if (c === "SYNC") return "image://theme/icon-cover-sync"
+        if (c === "NEXT" || c === "FASTFORWARD") return "image://theme/icon-cover-next"
+        if (c === "PREVIOUS" || c === "REWIND") return "image://theme/icon-cover-previous"
         return "image://theme/" + fallbackIcon
     }
 
