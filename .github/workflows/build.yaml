@@ -127,7 +127,9 @@ jobs:
   #                          are replaced and the description is rewritten
   # Assets are plain .rpm files (no ZIP), one per architecture.
   # Note: all branches with the same spec version share ONE pre-release –
-  # the most recent build of any branch wins.
+  # the build with the highest run number of any branch wins (a hidden
+  # "snapshot-run" marker in the description records it; older runs that
+  # finish later are skipped).
   # ──────────────────────────────────────────────
   snapshot:
     name: Publish snapshot pre-release
@@ -188,6 +190,9 @@ jobs:
             echo '```'
             git log -1 --format=%B "${GITHUB_SHA}"
             echo '```'
+            echo
+            # Read by the next publish to skip older runs (not rendered)
+            echo "<!-- snapshot-run: ${GITHUB_RUN_NUMBER} -->"
           } > notes.md
           cat notes.md
 
@@ -198,7 +203,17 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if gh release view "$TAG" --repo "$REPO" &>/dev/null; then
-            echo "--> Pre-release ${TAG} exists – updating"
+            # The lock only serialises publishing, not build order: a slower
+            # older run must not replace a newer snapshot (lower RPM release).
+            # Re-runs keep their run number, so an equal number may publish.
+            LAST_RUN=$(gh release view "$TAG" --repo "$REPO" --json body -q '.body' \
+              | sed -n 's/.*<!-- snapshot-run: \([0-9]\+\) -->.*/\1/p' | tail -n 1)
+            if [ -n "$LAST_RUN" ] && [ "$GITHUB_RUN_NUMBER" -lt "$LAST_RUN" ]; then
+              echo "--> Run ${GITHUB_RUN_NUMBER} is older than published run ${LAST_RUN} – skipping"
+              exit 0
+            fi
+
+            echo "--> Pre-release ${TAG} exists – updating (last published run: ${LAST_RUN:-unknown})"
 
             # Move the tag to the commit of this build
             gh api -X PATCH "repos/${REPO}/git/refs/tags/${TAG}" \
