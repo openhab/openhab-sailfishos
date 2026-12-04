@@ -125,6 +125,8 @@ jobs:
   #   • does not exist yet → it is created
   #   • exists already     → tag is moved to the current commit, the RPMs
   #                          are replaced and the description is rewritten
+  #                          (if the tag cannot be moved: deleted and
+  #                          created anew, same name)
   # Assets are plain .rpm files (no ZIP), one per architecture.
   # Note: all branches with the same spec version share ONE pre-release –
   # the build with the highest run number of any branch wins (a hidden
@@ -202,6 +204,12 @@ jobs:
           TAG: ${{ steps.info.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
+          create_release() {
+            gh release create "$TAG" snapshot-rpms/*.rpm --repo "$REPO" \
+              --title "$TAG" --notes-file notes.md --prerelease \
+              --target "${GITHUB_SHA}"
+          }
+
           if gh release view "$TAG" --repo "$REPO" &>/dev/null; then
             # The lock only serialises publishing, not build order: a slower
             # older run must not replace a newer snapshot (lower RPM release).
@@ -215,9 +223,18 @@ jobs:
 
             echo "--> Pre-release ${TAG} exists – updating (last published run: ${LAST_RUN:-unknown})"
 
-            # Move the tag to the commit of this build
-            gh api -X PATCH "repos/${REPO}/git/refs/tags/${TAG}" \
-              -f sha="${GITHUB_SHA}" -F force=true > /dev/null
+            # Move the tag to the commit of this build. The GITHUB_TOKEN may
+            # not move a ref across changes in .github/workflows (that needs
+            # the "workflows" permission, which it never has) -> HTTP 403.
+            # Then delete pre-release and tag and create both anew at this
+            # commit; same tag name, so the download links stay the same.
+            if ! gh api -X PATCH "repos/${REPO}/git/refs/tags/${TAG}" \
+                -f sha="${GITHUB_SHA}" -F force=true > /dev/null; then
+              echo "::warning::Cannot move tag ${TAG} – recreating the pre-release"
+              gh release delete "$TAG" --repo "$REPO" --cleanup-tag -y
+              create_release
+              exit 0
+            fi
 
             # Upload new RPMs first (same names are overwritten) …
             gh release upload "$TAG" snapshot-rpms/*.rpm --repo "$REPO" --clobber
@@ -235,7 +252,5 @@ jobs:
               --title "$TAG" --notes-file notes.md --prerelease
           else
             echo "--> Creating pre-release ${TAG}"
-            gh release create "$TAG" snapshot-rpms/*.rpm --repo "$REPO" \
-              --title "$TAG" --notes-file notes.md --prerelease \
-              --target "${GITHUB_SHA}"
+            create_release
           fi
