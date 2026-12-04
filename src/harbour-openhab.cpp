@@ -39,7 +39,11 @@ int Q_DECL_EXPORT main(int argc, char *argv[])
     view->rootContext()->setContextProperty("connection", &connectionManagerInstance);
 
     // Notifications from the openHAB Cloud, polled while the app runs.
-    // The history lives in the app's data directory (the Sailjail one).
+    // The history lives in the app's data directory (the Sailjail one), one
+    // file per cloud account. The store starts without an account (empty
+    // history); NotificationPoller::configure() from harbour-openhab.qml sets
+    // it from cloud address and username and switches it when they change,
+    // historyChanged then reloads the model.
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     qDebug() << "[Main] notification history in" << dataDir;
     NotificationStore notificationStore(dataDir);

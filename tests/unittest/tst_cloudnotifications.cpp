@@ -170,6 +170,9 @@ private slots:
     void store_markAllRead();
     void store_removedStaysRemoved();
     void store_clearedStaysCleared();
+    void store_accountKey();
+    void store_accountsKeptApart();
+    void store_historyWithoutAccountRemoved();
     void model_rolesAndUnread();
 
     // NotificationPoller
@@ -183,6 +186,7 @@ private slots:
     void poller_serverError_backsOff();
     void poller_sendsCredentials();
     void poller_refreshFetchesHistory();
+    void poller_accountChangeSwitchesHistory();
 
 private:
     bool m_networkUsable = false;
@@ -352,7 +356,7 @@ void tst_CloudNotifications::storeJson_roundTrip()
 void tst_CloudNotifications::store_firstCommitFillsHistoryAsRead()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     QVERIFY(!store.hasBaseline());
     const QList<CloudMessage> list = parse(array({
         entry("b", "2026-11-25T10:02:00.000Z", "2"),
@@ -373,7 +377,7 @@ void tst_CloudNotifications::store_firstCommitFillsHistoryAsRead()
 void tst_CloudNotifications::store_reportsOnlyNew()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app");
 
     const QList<CloudMessage> second = parse(array({
@@ -398,7 +402,7 @@ void tst_CloudNotifications::store_reportsOnlyNew()
 void tst_CloudNotifications::store_hideGreysOut()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(QList<CloudMessage>(), "app");
     const QList<CloudMessage> fresh = store.commit(parse(array({
         hideEntry("h", "2026-11-25T10:02:00.000Z", "win"),
@@ -417,7 +421,7 @@ void tst_CloudNotifications::store_hideGreysOut()
 void tst_CloudNotifications::store_limitsHistory()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(QList<CloudMessage>(), "app");
     for (int round = 0; round < 3; ++round) {
         QList<QByteArray> entries;
@@ -435,7 +439,7 @@ void tst_CloudNotifications::store_limitsHistory()
 void tst_CloudNotifications::store_brokenFileStartsOver()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     QFile file(store.filePath());
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("{ broken");
@@ -450,7 +454,7 @@ void tst_CloudNotifications::store_brokenFileStartsOver()
 void tst_CloudNotifications::store_emptyCloudSetsBaseline()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(QList<CloudMessage>(), "app");
     QVERIFY(store.hasBaseline());
     // The first message ever is new, not the starting point.
@@ -462,7 +466,7 @@ void tst_CloudNotifications::store_emptyCloudSetsBaseline()
 void tst_CloudNotifications::store_olderEntriesAddedAsRead()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(parse(array({ entry("c", "2026-11-25T10:03:00.000Z", "3") })), "app");
     // A longer list ("Refresh") brings older entries: added, sorted, read,
     // but not reported as new.
@@ -480,7 +484,7 @@ void tst_CloudNotifications::store_olderEntriesAddedAsRead()
 void tst_CloudNotifications::store_hideOnlyGreysOutEarlier()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     // Show, hide, show again with the same reference id.
     store.commit(parse(array({
         entry("b", "2026-11-25T10:03:00.000Z", "again", "\"reference-id\":\"win\""),
@@ -496,7 +500,7 @@ void tst_CloudNotifications::store_hideOnlyGreysOutEarlier()
 void tst_CloudNotifications::store_markAllRead()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(QList<CloudMessage>(), "app");
     store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app");
     QVERIFY(!store.entries().first().read);
@@ -508,7 +512,7 @@ void tst_CloudNotifications::store_markAllRead()
 void tst_CloudNotifications::store_removedStaysRemoved()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     const QList<CloudMessage> list = parse(array({
         entry("b", "2026-11-25T10:02:00.000Z", "2"),
         entry("a", "2026-11-25T10:01:00.000Z", "1") }));
@@ -523,7 +527,7 @@ void tst_CloudNotifications::store_removedStaysRemoved()
 void tst_CloudNotifications::store_clearedStaysCleared()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     const QList<CloudMessage> list = parse(array({
         entry("b", "2026-11-25T10:02:00.000Z", "2"),
         entry("a", "2026-11-25T10:01:00.000Z", "1") }));
@@ -538,10 +542,68 @@ void tst_CloudNotifications::store_clearedStaysCleared()
     QCOMPARE(store.entries().size(), 1);
 }
 
+void tst_CloudNotifications::store_accountKey()
+{
+    const QString key = NotificationStore::accountKey("https://myopenhab.org", "me@x");
+    QVERIFY(!key.isEmpty());
+    // Another spelling of the same cloud: same account.
+    QCOMPARE(NotificationStore::accountKey("HTTPS://MyOpenHAB.org/", "me@x"), key);
+    QVERIFY(NotificationStore::accountKey("https://myopenhab.org", "other@x") != key);
+    QVERIFY(NotificationStore::accountKey("https://home.example", "me@x") != key);
+    QVERIFY(NotificationStore::accountKey("https://myopenhab.org:8443", "me@x") != key);
+    QVERIFY(NotificationStore::accountKey("https://myopenhab.org", "").isEmpty());
+    QVERIFY(NotificationStore::accountKey("", "me@x").isEmpty());
+}
+
+void tst_CloudNotifications::store_accountsKeptApart()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path(), "one");
+    const QList<CloudMessage> list = parse(array({
+        entry("b", "2026-11-25T10:02:00.000Z", "2"),
+        entry("a", "2026-11-25T10:01:00.000Z", "1") }));
+    store.commit(list, "app");
+    QVERIFY(store.clear());
+
+    // Another account: no entries, no starting point, not the cleared time.
+    store.setAccount("two");
+    QVERIFY(store.entries().isEmpty());
+    QVERIFY(!store.hasBaseline());
+    store.commit(list, "app");
+    QCOMPARE(store.entries().size(), 2);
+
+    // Back: the first account's history as it was.
+    store.setAccount("one");
+    QVERIFY(store.entries().isEmpty());
+    QVERIFY(store.hasBaseline());
+
+    // No account: nothing is read or written.
+    store.setAccount(QString());
+    QVERIFY(store.filePath().isEmpty());
+    QVERIFY(store.entries().isEmpty());
+    QString error;
+    QVERIFY(store.commit(list, "app", &error).isEmpty());
+    QVERIFY(!error.isEmpty());
+}
+
+void tst_CloudNotifications::store_historyWithoutAccountRemoved()
+{
+    QTemporaryDir dir;
+    QFile old(QDir(dir.path()).filePath("notifications.json"));
+    QVERIFY(old.open(QIODevice::WriteOnly));
+    old.write("{\"baseline\":true}");
+    old.close();
+    NotificationStore store(dir.path());
+    QVERIFY(old.exists());      // no account yet: left alone
+    store.setAccount("one");
+    QVERIFY(!old.exists());
+    QVERIFY(!store.hasBaseline());
+}
+
 void tst_CloudNotifications::model_rolesAndUnread()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "old") })), "app");
     store.commit(parse(array({
         entry("b", "2026-11-25T10:02:00.000Z", "new", "\"title\":\"Door\""),
@@ -580,7 +642,7 @@ void tst_CloudNotifications::backoff()
 void tst_CloudNotifications::batterySaving_slowsDown()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     NotificationPoller poller(&store);
     QSignalSpy changed(&poller, &NotificationPoller::stateChanged);
     QCOMPARE(poller.intervalSec(), CloudConfig::kPollIntervalSec);
@@ -596,7 +658,7 @@ void tst_CloudNotifications::batterySaving_slowsDown()
 void tst_CloudNotifications::poller_offAndNoRemote()
 {
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     NotificationPoller poller(&store);
     QCOMPARE(poller.state(), QString("off"));
     poller.configure(true, "https://example.invalid", "", "");
@@ -614,7 +676,7 @@ void tst_CloudNotifications::poller_firstPollThenNewMessage()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     cloud.on(kSettings, 200, "{}");
     cloud.on(kLimit1, 200, array({ entry("a", "2026-11-25T10:01:00.000Z", "old") }));
@@ -649,7 +711,7 @@ void tst_CloudNotifications::poller_newestKnown_skipsFullFetch()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     cloud.on(kSettings, 200, "{}");
     cloud.on(kLimit1, 200, array({ entry("a", "2026-11-25T10:01:00.000Z", "x") }));
@@ -672,7 +734,7 @@ void tst_CloudNotifications::poller_notCloud()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer server;     // plain openHAB: no /api/v1/... at all
     NotificationPoller poller(&store);
     QSignalSpy finished(&poller, &NotificationPoller::pollFinished);
@@ -687,7 +749,7 @@ void tst_CloudNotifications::poller_unauthorizedStops()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     cloud.on(kSettings, 401);
     NotificationPoller poller(&store);
@@ -710,7 +772,7 @@ void tst_CloudNotifications::poller_serverError_backsOff()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     cloud.on(kSettings, 200, "{}");
     cloud.on(kLimit1, 502);
@@ -737,7 +799,7 @@ void tst_CloudNotifications::poller_sendsCredentials()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     cloud.on(kSettings, 200, "{}");
     cloud.on(kLimit1, 200, "[]");
@@ -753,7 +815,7 @@ void tst_CloudNotifications::poller_refreshFetchesHistory()
 {
     REQUIRE_NETWORK();
     QTemporaryDir dir;
-    NotificationStore store(dir.path());
+    NotificationStore store(dir.path(), "test");
     MockHttpServer cloud;
     const char *limit50 = "/api/v1/notifications?limit=50";
     cloud.on(kSettings, 200, "{}");
@@ -781,6 +843,43 @@ void tst_CloudNotifications::poller_refreshFetchesHistory()
     QCOMPARE(cloud.hits.value(limit50), 2);
     QCOMPARE(cloud.hits.value(kSettings), 1);
     QCOMPARE(cloud.hits.value(kLimit1), 1);
+}
+
+void tst_CloudNotifications::poller_accountChangeSwitchesHistory()
+{
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    NotificationPoller poller(&store);
+    QSignalSpy history(&poller, &NotificationPoller::historyChanged);
+    // Switched off, so no network: the account is set all the same.
+    poller.configure(false, "https://cloud.example", "u1", "p");
+    QCOMPARE(history.count(), 1);
+    QCOMPARE(store.account(), NotificationStore::accountKey("https://cloud.example", "u1"));
+    store.commit(parse(array({ entry("a", "2026-11-25T10:01:00.000Z", "1") })), "app");
+
+    // New password only: same account, history stays.
+    poller.configure(false, "https://cloud.example", "u1", "p2");
+    QCOMPARE(history.count(), 1);
+    QCOMPARE(store.entries().size(), 1);
+
+    poller.configure(false, "https://cloud.example", "u2", "p2");
+    QCOMPARE(history.count(), 2);
+    QVERIFY(store.entries().isEmpty());
+    QVERIFY(!store.hasBaseline());
+
+    poller.configure(false, "https://other.example", "u1", "p");
+    QCOMPARE(history.count(), 3);
+    QVERIFY(store.entries().isEmpty());
+
+    poller.configure(false, "https://cloud.example/", "u1", "p");
+    QCOMPARE(history.count(), 4);
+    QCOMPARE(store.entries().size(), 1);
+
+    // Remote removed: no account, empty history.
+    poller.configure(false, "", "", "");
+    QCOMPARE(history.count(), 5);
+    QVERIFY(store.account().isEmpty());
+    QVERIFY(store.entries().isEmpty());
 }
 
 QTEST_MAIN(tst_CloudNotifications)

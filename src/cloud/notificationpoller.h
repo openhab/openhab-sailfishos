@@ -54,7 +54,11 @@ public:
     void setBatterySaving(bool saving);
     int lowBatteryPercent() const;
 
-    /** Plain-text password. Starts a poll right away when switched on. */
+    /**
+     * Plain-text password. Starts a poll right away when switched on.
+     * Another cloud address or user switches the store to that account's
+     * history (historyChanged).
+     */
     Q_INVOKABLE void configure(bool enabled, const QString &cloudUrl,
                                const QString &user, const QString &password);
 
@@ -76,7 +80,7 @@ signals:
     /** New entries, oldest first; maps as CloudMessage::toVariantMap(). */
     void notificationsReceived(const QVariantList &messages);
     void pollFinished();
-    /** The history file changed (new, older or greyed-out entries). */
+    /** The history changed (new, older or greyed-out entries, other account). */
     void historyChanged();
 
 private:

@@ -11,9 +11,11 @@
 #include "cloudmessage.h"
 
 /**
- * History of received cloud notifications, notifications.json in the app's
- * data directory. Also remembers the newest entry seen, so a poll only
- * reports what is new.
+ * History of received cloud notifications, one file per cloud account
+ * (notifications-<key>.json in the app's data directory, key from cloud
+ * address and username, see accountKey()). Also remembers the newest entry
+ * seen, so a poll only reports what is new. Without an account the history
+ * is empty and nothing is written.
  *
  * The file is meant to be shared with the background service later: every
  * change is a read-modify-write under a lock file, written atomically
@@ -30,8 +32,20 @@ public:
         bool hidden = false;    // closed by a hideNotification
     };
 
-    explicit NotificationStore(const QString &directory);
+    explicit NotificationStore(const QString &directory, const QString &account = QString());
 
+    /**
+     * Account of a cloud address and username (empty if either is empty).
+     * Same cloud and user give the same key, also with another spelling of
+     * the address (case of scheme and host, trailing slash).
+     */
+    static QString accountKey(const QString &cloudUrl, const QString &user);
+
+    /** Switches to the history of `account` (accountKey()); empty: none. */
+    void setAccount(const QString &account);
+    QString account() const { return m_account; }
+
+    /** Empty without an account. */
     QString filePath() const;
 
     /**
@@ -86,7 +100,10 @@ private:
     /** Lock, load, change (returns whether to save), save. */
     bool modify(const std::function<bool(State &)> &change, QString *error);
 
+    QString lockPath() const;
+
     QString m_directory;
+    QString m_account;
 };
 
 #endif // NOTIFICATIONSTORE_H

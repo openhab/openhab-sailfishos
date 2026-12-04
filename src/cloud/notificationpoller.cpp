@@ -82,6 +82,14 @@ void NotificationPoller::configure(bool enabled, const QString &cloudUrl,
     m_user = user;
     m_password = password;
 
+    // Another cloud or user: its own history and starting point, so the old
+    // account's entries and timestamps never mix into the new one.
+    const QString account = NotificationStore::accountKey(m_url, m_user);
+    if (account != m_store->account()) {
+        m_store->setAccount(account);
+        emit historyChanged();
+    }
+
     // New settings: forget errors and the cloud check, cancel a running poll.
     ++m_generation;
     const bool wasBusy = busy();

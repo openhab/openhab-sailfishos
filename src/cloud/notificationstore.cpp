@@ -1,5 +1,6 @@
 #include "notificationstore.h"
 
+#include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -9,6 +10,7 @@
 #include <QLockFile>
 #include <QSaveFile>
 #include <QSet>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -43,19 +45,56 @@ bool hideMatches(const CloudMessage &hide, const CloudMessage &shown)
 
 } // namespace
 
-NotificationStore::NotificationStore(const QString &directory)
+NotificationStore::NotificationStore(const QString &directory, const QString &account)
     : m_directory(directory)
 {
+    setAccount(account);
+}
+
+QString NotificationStore::accountKey(const QString &cloudUrl, const QString &user)
+{
+    const QString name = user.trimmed();
+    const QUrl url(cloudUrl.trimmed());
+    if (name.isEmpty() || !url.isValid() || url.host().isEmpty()) return QString();
+    QString path = url.path();
+    while (path.endsWith(QLatin1Char('/'))) path.chop(1);
+    const QString identity = url.scheme().toLower() + QStringLiteral("://") + url.host().toLower()
+            + QLatin1Char(':') + QString::number(url.port(-1)) + path
+            + QLatin1Char('\n') + name;
+    return QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(),
+                                                        QCryptographicHash::Sha1)
+                               .toHex().left(16));
+}
+
+void NotificationStore::setAccount(const QString &account)
+{
+    m_account = account;
+    if (m_account.isEmpty()) return;
+    // The history before it was kept per account (one file for every
+    // account) cannot be assigned to one, so it goes.
+    QDir dir(m_directory);
+    if (dir.exists(QStringLiteral("notifications.json"))) {
+        dir.remove(QStringLiteral("notifications.json"));
+        dir.remove(QStringLiteral("notifications.lock"));
+        qDebug() << "[NotificationStore] removed history without account";
+    }
 }
 
 QString NotificationStore::filePath() const
 {
-    return QDir(m_directory).filePath(QStringLiteral("notifications.json"));
+    if (m_account.isEmpty()) return QString();
+    return QDir(m_directory).filePath(QStringLiteral("notifications-%1.json").arg(m_account));
+}
+
+QString NotificationStore::lockPath() const
+{
+    return QDir(m_directory).filePath(QStringLiteral("notifications-%1.lock").arg(m_account));
 }
 
 bool NotificationStore::load(State *state) const
 {
     *state = State();
+    if (m_account.isEmpty()) return true;
     QFile file(filePath());
     if (!file.exists()) return true;
     if (!file.open(QIODevice::ReadOnly)) {
@@ -131,11 +170,15 @@ bool NotificationStore::save(const State &state, QString *error) const
 
 bool NotificationStore::modify(const std::function<bool(State &)> &change, QString *error)
 {
+    if (m_account.isEmpty()) {
+        if (error) *error = QStringLiteral("no cloud account");
+        return false;
+    }
     if (!QDir().mkpath(m_directory)) {
         if (error) *error = QStringLiteral("cannot create ") + m_directory;
         return false;
     }
-    QLockFile lock(QDir(m_directory).filePath(QStringLiteral("notifications.lock")));
+    QLockFile lock(lockPath());
     if (!lock.tryLock(kLockTimeoutMs)) {
         if (error) *error = QStringLiteral("history is locked");
         return false;
@@ -229,7 +272,7 @@ bool NotificationStore::hasBaseline() const
 
 void NotificationStore::setLastError(const QString &message)
 {
-    if (!QDir(m_directory).exists()) return;
+    if (m_account.isEmpty() || !QDir(m_directory).exists()) return;
     modify([&](State &state) {
         if (state.lastError == message) return false;
         state.lastError = message;
