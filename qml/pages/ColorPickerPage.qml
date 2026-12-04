@@ -27,10 +27,6 @@ Page {
     property real   initialHue: 0
     property real   initialSaturation: 100
     property real   initialBrightness: 100
-    property string baseUrl: ""
-    // Auth credentials (plain text) – only set when both are non-empty in settings
-    property string username: ""
-    property string password: ""
 
     // ── Current editable HSB values ──
     property real currentHue:        initialHue
@@ -114,10 +110,14 @@ Page {
                 //console.log("[ColorPicker] Response: " + xhr.status);
             }
         };
-        xhr.open("POST", baseUrl + "/rest/items/" + itemName, true);
+        // Read the ACTIVE connection at send time: it may have switched
+        // (local <-> remote) while the picker was open.
+        var user = connection.username
+        var pass = connection.password
+        xhr.open("POST", connection.baseUrl + "/rest/items/" + itemName, true);
         xhr.setRequestHeader("Content-Type", "text/plain");
-        if (username && username !== "" && password && password !== "") {
-            xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(username + ":" + password))
+        if (user && user !== "" && pass && pass !== "") {
+            xhr.setRequestHeader("Authorization", "Basic " + Qt.btoa(user + ":" + pass))
         }
         xhr.send(cmd);
     }

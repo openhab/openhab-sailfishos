@@ -109,6 +109,22 @@
         <source>openHAB Main UI</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Log in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server asks for a login (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server asks for a login.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>NfcCommandPage</name>

@@ -27,7 +27,19 @@ Page {
         while (startPath !== "" && base.charAt(base.length - 1) === "/") {
             base = base.substring(0, base.length - 1)
         }
-        webView.url = base + startPath
+        webView.url = withCredentials(base) + startPath
+    }
+
+    // Puts the connection's credentials into the address, so the WebView
+    // logs in to the Main UI server itself and no login prompt is needed
+    // (the prompt often comes without a hostname, see autoAuthPopup).
+    // The browser sends them only to this host. Never log the result.
+    function withCredentials(url) {
+        if (connection.username === "" || connection.password === "") return url
+        var match = /^([a-z]+:\/\/)(.*)$/i.exec(url)
+        if (!match || match[2].indexOf("@") !== -1) return url
+        return match[1] + encodeURIComponent(connection.username) + ":"
+                + encodeURIComponent(connection.password) + "@" + match[2]
     }
 
     function hostOf(url) {
@@ -52,18 +64,44 @@ Page {
             signal accepted
             signal rejected
 
+            // Shows a login dialog and passes the user's answer on.
+            function askUser() {
+                var dialog = null
+                try {
+                    dialog = pageStack.push(loginDialog, { realm: autoAuth.realm })
+                } catch (e) {
+                    console.log("[MainUiPage] login dialog failed: " + e)
+                }
+                if (!dialog) {
+                    console.log("[MainUiPage] login prompt without host not answered")
+                    autoAuth.rejected()
+                    return
+                }
+                console.log("[MainUiPage] login prompt without host, asking the user")
+                dialog.accepted.connect(function() {
+                    autoAuth.usernameValue = dialog.usernameValue
+                    autoAuth.passwordValue = dialog.passwordValue
+                    autoAuth.accepted()
+                })
+                dialog.rejected.connect(function() { autoAuth.rejected() })
+            }
+
             // The opener connects to accepted/rejected only after creating
             // this item, so answer on the next event loop turn.
             Timer {
                 running: true
                 interval: 0
                 onTriggered: {
-                    // The opener does not always pass the hostname (empty on
-                    // SFOS 4.5); then the page shown must be the Main UI.
-                    var host = mainUiPage.hostOf(autoAuth.hostname !== ""
-                                                 ? autoAuth.hostname
-                                                 : webView.url.toString())
-                    var ours = host !== "" && host === mainUiPage.hostOf(mainUiPage._loadedUrl)
+                    // Only a prompt that names the Main UI host gets the
+                    // credentials. Without a hostname (SFOS 4.5) the prompt
+                    // may come from a third-party image or frame on the page,
+                    // so the user answers it in the normal login dialog.
+                    var host = mainUiPage.hostOf(autoAuth.hostname)
+                    if (host === "") {
+                        autoAuth.askUser()
+                        return
+                    }
+                    var ours = host === mainUiPage.hostOf(mainUiPage._loadedUrl)
                     if (ours && connection.username !== "" && connection.password !== ""
                             && mainUiPage._authAnswers < mainUiPage._maxAuthAnswers) {
                         mainUiPage._authAnswers++
@@ -75,6 +113,48 @@ Page {
                         console.log("[MainUiPage] login prompt for " + host + " not answered")
                         autoAuth.rejected()
                     }
+                }
+            }
+        }
+    }
+
+    // Login dialog for prompts that are not answered automatically. The
+    // username is prefilled, the password is typed by the user.
+    Component {
+        id: loginDialog
+        Dialog {
+            id: login
+            property string realm: ""
+            property alias usernameValue: usernameField.text
+            property alias passwordValue: passwordField.text
+            canAccept: usernameField.text !== "" && passwordField.text !== ""
+
+            Column {
+                width: parent.width
+                DialogHeader { acceptText: qsTr("Log in") }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    wrapMode: Text.Wrap
+                    color: Theme.highlightColor
+                    text: login.realm !== ""
+                          ? qsTr("The server asks for a login (%1).").arg(login.realm)
+                          : qsTr("The server asks for a login.")
+                }
+                TextField {
+                    id: usernameField
+                    width: parent.width
+                    label: qsTr("Username")
+                    text: connection.username
+                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: passwordField.focus = true
+                }
+                PasswordField {
+                    id: passwordField
+                    width: parent.width
+                    EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                    EnterKey.onClicked: login.accept()
                 }
             }
         }

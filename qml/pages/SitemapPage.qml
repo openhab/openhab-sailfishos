@@ -1251,10 +1251,7 @@ Page {
                     "initialHue":         hsb.h,
                     "initialSaturation":  hsb.s,
                     "initialBrightness":  hsb.b,
-                    "confirmMessage":     page.confirmMessageOf(widget),
-                    "baseUrl":            connection.baseUrl,
-                    "username":           connection.username,
-                    "password":           connection.password
+                    "confirmMessage":     page.confirmMessageOf(widget)
                 });
             }
 
