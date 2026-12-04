@@ -15,13 +15,21 @@ Page {
 
     // Address the WebView was last pointed at (server part, without path).
     property string _loadedUrl: ""
+    // Address and credentials of the last load. A change of either (e.g. a
+    // password corrected in Settings) needs a new load.
+    property string _loadedConfig: ""
     // Login prompts answered for the current load. Capped, so wrong
     // credentials do not end in a loop of rejected logins.
     property int _authAnswers: 0
     readonly property int _maxAuthAnswers: 3
 
+    function currentConfig() {
+        return connection.mainUiUrl + "\n" + connection.username + "\n" + connection.password
+    }
+
     function loadMainUi() {
         _loadedUrl = connection.mainUiUrl
+        _loadedConfig = currentConfig()
         _authAnswers = 0
         var base = connection.mainUiUrl
         while (startPath !== "" && base.charAt(base.length - 1) === "/") {
@@ -173,7 +181,7 @@ Page {
 
     onStatusChanged: {
         if (status === PageStatus.Active) {
-            if (_loadedUrl !== connection.mainUiUrl) loadMainUi()
+            if (_loadedConfig !== currentConfig()) loadMainUi()
             webView.active = true
         } else if (status === PageStatus.Deactivating) {
             webView.active = false
@@ -251,14 +259,15 @@ Page {
         active: false
     }
 
-    // Local to remote switch while the Main UI is open: the old address is
-    // usually unreachable now, so load the page from the new one.
+    // Local to remote switch or new credentials while the Main UI is open:
+    // the old address is usually unreachable now, or the old login was
+    // rejected, so load the page again. (Not active: onStatusChanged does it.)
     Connections {
         target: connection
         onActiveChanged: {
             if (connection.type === "none") return
             if (mainUiPage.status === PageStatus.Active
-                    && mainUiPage._loadedUrl !== connection.mainUiUrl) {
+                    && mainUiPage._loadedConfig !== mainUiPage.currentConfig()) {
                 mainUiPage.loadMainUi()
             }
         }
