@@ -15,7 +15,7 @@ CoverBackground {
     }
 
     function itemUrl(itemName) {
-        return settings.normalizeUrl(settings.base_url) + "/rest/items/" + encodeURIComponent(itemName)
+        return connection.baseUrl + "/rest/items/" + encodeURIComponent(itemName)
     }
 
     function actionConfigured(itemName, command) {
@@ -29,6 +29,8 @@ CoverBackground {
         if (c === "STOP") return "image://theme/icon-cover-cancel"
         if (c === "REFRESH" || c === "UPDATE") return "image://theme/icon-cover-refresh"
         if (c === "SYNC") return "image://theme/icon-cover-sync"
+        if (c === "NEXT" || c === "FASTFORWARD") return "image://theme/icon-cover-next"
+        if (c === "PREVIOUS" || c === "REWIND") return "image://theme/icon-cover-previous"
         return "image://theme/" + fallbackIcon
     }
 
@@ -38,19 +40,46 @@ CoverBackground {
     }
 
     function itemIconUrl(iconName) {
-        return settings.normalizeUrl(settings.base_url) + "/icon/" + iconName + "?format=png&anyFormat=true"
+        return connection.baseUrl + "/icon/" + iconName + "?format=png&anyFormat=true"
     }
 
-    function showCommandFailure(itemName, status) {
-        var reason = status === 0 ? qsTr("Network error") : qsTr("HTTP %1").arg(status)
+    function failureReason(status) {
+        return status === 0 ? qsTr("Network error") : qsTr("HTTP %1").arg(status)
+    }
+
+    function showFailure(summary, body) {
         // Via the app-wide NotificationManager (harbour-openhab.qml).
-        notificationManager.notifyError(
-            qsTr("Cover action failed"),
-            qsTr("Could not send command to %1 (%2).").arg(itemName).arg(reason),
+        notificationManager.notifyError(summary, body,
             { "transient": true,
               "expireTimeout": 5000,
               "urgency": "normal",
               "icon": "image://theme/icon-lock-warning" })
+    }
+
+    function showCommandFailure(itemName, status) {
+        showFailure(qsTr("Cover action failed"),
+                    qsTr("Could not send command to %1 (%2).").arg(itemName).arg(failureReason(status)))
+    }
+
+    // Cover items are polled again and again: only the first failure is
+    // reported. Reported again after the item loaded once more, or after the
+    // item setting or the connection changed. Not while there is no network
+    // at all (connection "none"), that is no fault of the item.
+    property bool _item1Failed: false
+    property bool _item2Failed: false
+
+    function reportItemFailure(slot, itemName, reason) {
+        if (connection.type === "none") return
+        if (slot === 1) {
+            if (_item1Failed || cleanSetting(settings.coverItem1) !== itemName) return
+            _item1Failed = true
+        } else {
+            if (_item2Failed || cleanSetting(settings.coverItem2) !== itemName) return
+            _item2Failed = true
+        }
+        console.warn("[CoverPage] cover item " + itemName + " failed: " + reason)
+        showFailure(qsTr("Cover item failed"),
+                    qsTr("Could not load %1 (%2).").arg(itemName).arg(reason))
     }
 
     // Returns the Basic Auth header value when both credentials are set
@@ -97,8 +126,9 @@ CoverBackground {
         xhr.send();
     }
 
-    // Fetches item data from REST API and stores { label, state, icon }
-    function fetchItemData(itemName, callback) {
+    // Fetches item data from REST API and stores { label, state, icon }.
+    // errorCallback(reason) on a failed request or an unusable answer.
+    function fetchItemData(itemName, callback, errorCallback) {
         itemName = cleanSetting(itemName)
         if (itemName === "") return;
         var xhr = new XMLHttpRequest();
@@ -107,22 +137,28 @@ CoverBackground {
         var auth = getAuthHeader()
         if (auth) xhr.setRequestHeader("Authorization", auth)
         xhr.onreadystatechange = function() {
-            if (xhr.readyState === XMLHttpRequest.DONE && xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    var r = JSON.parse(xhr.responseText);
-                    var pat = (r.stateDescription && r.stateDescription.pattern) ? r.stateDescription.pattern : "";
-                    var rawState = r.state || "N/A";
-                    var displayState = (pat !== "") ? PatternFormatter.formatState(pat, rawState) : rawState;
-                    var data = {
-                        "label": r.label || itemName,
-                        "state": displayState,
-                        "icon": r.category ? r.category.toLowerCase() : ""
-                    };
-                    if (callback) callback(data);
-                } catch (e) {
-                    console.warn("[CoverPage] fetchItemData error: " + e);
-                }
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            if (xhr.status < 200 || xhr.status >= 300) {
+                if (errorCallback) errorCallback(failureReason(xhr.status))
+                return
             }
+            var data
+            try {
+                var r = JSON.parse(xhr.responseText);
+                var pat = (r.stateDescription && r.stateDescription.pattern) ? r.stateDescription.pattern : "";
+                var rawState = r.state || "N/A";
+                var displayState = (pat !== "") ? PatternFormatter.formatState(pat, rawState) : rawState;
+                data = {
+                    "label": r.label || itemName,
+                    "state": displayState,
+                    "icon": r.category ? r.category.toLowerCase() : ""
+                };
+            } catch (e) {
+                console.warn("[CoverPage] fetchItemData error: " + e);
+                if (errorCallback) errorCallback(qsTr("Unexpected answer"))
+                return
+            }
+            if (callback) callback(data);
         }
         xhr.send();
     }
@@ -135,14 +171,16 @@ CoverBackground {
         if (item1 !== "") {
             fetchItemData(item1, function(d) {
                 itemData1 = d;
+                _item1Failed = false
                 console.log("[CoverPage] fetched data for item: " + item1 + ": " + itemData1.state);
-            });
+            }, function(reason) { reportItemFailure(1, item1, reason) });
         }
         if (item2 !== "") {
             fetchItemData(item2, function(d) {
                 itemData2 = d;
+                _item2Failed = false
                 console.log("[CoverPage] fetched data for item: " + item2 + ": " + itemData2.state);
-            });
+            }, function(reason) { reportItemFailure(2, item2, reason) });
         }
     }
 
@@ -181,6 +219,9 @@ CoverBackground {
         interval: 300
         repeat: false
         onTriggered: {
+            // New item or connection: its first failure is reported again.
+            _item1Failed = false
+            _item2Failed = false
             refreshActionLabels()
             refreshItems()
         }
@@ -201,6 +242,14 @@ CoverBackground {
         onCoverAction2_iconChanged:     _settingsChangedTimer.restart()
         onCoverItem1Changed:            _settingsChangedTimer.restart()
         onCoverItem2Changed:            _settingsChangedTimer.restart()
+    }
+
+    // Local to remote switch: same items, but from the other server.
+    Connections {
+        target: connection
+        onActiveChanged: {
+            if (connection.type !== "none") _settingsChangedTimer.restart()
+        }
     }
 
     // Watermark logo. When the bottom part of the cover is taken by the action
@@ -273,7 +322,7 @@ CoverBackground {
                 source: visible ? itemIconUrl(itemData1.icon) : ""
                 onStatusChanged: {
                     if (status === Image.Error && source.toString().indexOf("format=png") !== -1)
-                        source = settings.normalizeUrl(settings.base_url) + "/icon/" + itemData1.icon + "?format=svg"
+                        source = connection.baseUrl + "/icon/" + itemData1.icon + "?format=svg"
                 }
             }
 
@@ -338,7 +387,7 @@ CoverBackground {
                 source: visible ? itemIconUrl(itemData2.icon) : ""
                 onStatusChanged: {
                     if (status === Image.Error && source.toString().indexOf("format=png") !== -1)
-                        source = settings.normalizeUrl(settings.base_url) + "/icon/" + itemData2.icon + "?format=svg"
+                        source = connection.baseUrl + "/icon/" + itemData2.icon + "?format=svg"
                 }
             }
 

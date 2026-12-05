@@ -23,6 +23,25 @@
         <source>Preset Colors</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Send color</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ConfirmCommandDialog</name>
+    <message>
+        <source>Send</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Command: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CoverActionIconComboBox</name>
@@ -47,6 +66,18 @@
     </message>
     <message>
         <source>Could not send command to %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cover item failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not load %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unexpected answer</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -88,6 +119,22 @@
     <name>MainUiPage</name>
     <message>
         <source>openHAB Main UI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Log in</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server asks for a login (%1).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server asks for a login.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Username</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -217,6 +264,80 @@
     </message>
     <message>
         <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>NotificationsPage</name>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear history</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clearing history</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set up openHAB Cloud as notification source in the settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Messages of openHAB rules (sendNotification, sendBroadcastNotification) appear here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>closed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show less</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show full text</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Settings</name>
+    <message>
+        <source>Checking connection…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No server reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected via local server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected via %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -414,6 +535,130 @@
         <source>New</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>reachable, but not an openHAB Cloud (notifications will not be available)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>not reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>login failed, check username and password</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB Cloud reachable, but your openHAB server is not connected to it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>answers, but is not an openHAB server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no URL entered</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>request failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remote server (openHAB Cloud)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use remote server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Access openHAB from outside your home network, e.g. via myopenhab.org. The local server is still used whenever it is reachable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E-mail address of your openHAB Cloud account.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Currently: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local server: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remote server: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active, checks every %1 seconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable (%1), next try in %2 seconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Login failed. Check user name and password of the remote server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The remote server is not an openHAB Cloud, it has no notifications.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter user name and password of the remote server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connection test</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows messages of openHAB rules as notifications. Choose where they come from.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Notifications from openHAB Cloud need the remote server above.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB Cloud</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Active, checks every %1 seconds (battery low or power saving).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SitemapPage</name>
@@ -521,6 +766,10 @@
         <source>Write Command to NFC Tag</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Navigation</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SitemapPullDownMenu</name>
@@ -587,6 +836,10 @@
         <source>Not available in demo mode</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Notifications</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>harbour-openhab</name>
@@ -599,7 +852,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Item "%1" does not exist on this server.</source>
+        <source>Item &quot;%1&quot; does not exist on this server.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

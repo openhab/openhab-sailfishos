@@ -40,6 +40,23 @@ Item {
             appIcon: "harbour-openhab"
             category: "x-nemo.generic"
 
+            // openHAB's reference-id and tag, so a later message can replace
+            // or close this one.
+            property string referenceId: ""
+            property string tag: ""
+
+            // Without a "default" action the entry is not tappable. It calls
+            // the app's D-Bus adaptor (harbour-openhab.qml), which brings
+            // the window to the front.
+            remoteActions: [ {
+                "name": "default",
+                "displayName": "",
+                "service": "org.openhab.harbour-openhab",
+                "path": "/org/openhab/harbouropenhab",
+                "iface": "org.openhab.harbouropenhab",
+                "method": "activate"
+            } ]
+
             onClicked: notificationManager.notificationClicked()
             onClosed: notificationManager._release(notificationItem)
         }
@@ -78,9 +95,18 @@ Item {
      *                                  the urgency derived from isError (a string,
      *                                  so callers need no Nemo.Notifications import)
      *                 icon          -- icon shown in the banner/entry
+     *                 referenceId   -- replaces a shown notification with the
+     *                                  same reference id, see close()
+     *                 tag           -- kept for close()
+     *                 onClick       -- openHAB on-click; tapping opens it
+     *                                  (appWindow.openClickTarget)
+     *                 alert         -- like a chat message: turns the display
+     *                                  on, shows on the lock screen, sound
+     *                                  and vibration (openHAB Cloud messages)
      */
     function notify(summary, body, isError, options) {
         options = options || {}
+        var replaced = options.referenceId ? _find(options.referenceId, "") : []
 
         var n = notificationComponent.createObject(notificationManager, {
             "summary": summary,
@@ -96,12 +122,62 @@ Item {
             return
         }
         if (options.icon) n.icon = options.icon
+        if (options.alert) {
+            // lipstick hints; without them the generic category stays silent
+            // while the device is locked.
+            // setHintValue() is C++ only, see src/notificationhints.h.
+            notificationHints.set(n, "x-nemo-display-on", true)
+            notificationHints.set(n, "x-nemo-priority", 120)
+            notificationHints.set(n, "x-nemo-feedback", "chat")
+        }
+        if (options.onClick) {
+            // Tapping opens the target (sitemap, Main UI page, web page)
+            // instead of only bringing the app up.
+            n.remoteActions = [ {
+                "name": "default",
+                "displayName": "",
+                "service": "org.openhab.harbour-openhab",
+                "path": "/org/openhab/harbouropenhab",
+                "iface": "org.openhab.harbouropenhab",
+                "method": "openTarget",
+                "arguments": [ options.onClick ]
+            } ]
+        }
+        n.referenceId = options.referenceId || ""
+        n.tag = options.tag || ""
+        if (replaced.length > 0) {
+            // Takes the place of the old entry instead of adding a second one.
+            n.replacesId = replaced[0].replacesId
+            for (var r = 0; r < replaced.length; r++) _release(replaced[r])
+        }
 
         _active.push(n)
         while (_active.length > _maxActive) {
             _active.shift().destroy()
         }
         n.publish()
+    }
+
+    function _find(referenceId, tag) {
+        var found = []
+        for (var i = 0; i < _active.length; i++) {
+            var n = _active[i]
+            if ((referenceId && n.referenceId === referenceId)
+                    || (!referenceId && tag && n.tag === tag)) {
+                found.push(n)
+            }
+        }
+        return found
+    }
+
+    /**
+     * Closes the notifications with this reference id, or, without one, all
+     * with this tag (openHAB's hideNotificationByReferenceId / ...ByTag).
+     */
+    function close(referenceId, tag) {
+        var found = _find(referenceId, tag)
+        for (var i = 0; i < found.length; i++) found[i].close()
+        return found.length
     }
 
     function notifyError(summary, body, options) {

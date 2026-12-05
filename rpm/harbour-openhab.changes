@@ -12,6 +12,24 @@
 # * date Author's Name <author's email> version-release
 # - Summary of changes
 
+* Wed Nov 25 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.5-1
+- ADDED: Remote access via openHAB Cloud
+- ADDED: Connection test and display of the active connection (local/remote) in settings and navigation.
+- FIX: Faster reconnect after network changes, also back to the local server
+- ADDED: Notifications from openHAB Cloud while the app is running
+- FIX: Title and menu button (Sitemap and Main UI) no longer collide with the notch in portrait
+- ADDED: Packaging for the SailfishOS:Chum repository
+- CHANGED: Settings sections are collapsible
+- ADDED: Navigation entry in the sitemap pull-down menu
+- CHANGED: Notification source is selected in a list (prepared for further sources)
+- ADDED: Notification history, with unread counter
+- ADDED: Tapping a notification opens its target (sitemap, Main UI page or web page)
+- ADDED: Notifications are checked less often when the battery is low or power saving is on
+- ADDED: Confirmation dialog for sitemap commands (confirmCmd, openHAB 5.3 and later)
+- ADDED: Buttongrid shows nested Button elements
+- ADDED: Cover actions can use Next and Previous icons
+- ADDED: Notification when a cover item cannot be loaded (once, not on every refresh)
+
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)
 - CHANGED: Redesign of Coverpage provided by @ZeiP
@@ -22,7 +40,7 @@
 - ADDED: Centralized OpenHabApi service to handle API calls centrally.
 - FIX: Added missing runtime Requires: sailfish-components-webview-qt5-popups, sailfish-components-webview-qt5-pickers to the RPM spec file (Main UI could not be loaded without them, eg. in the emulator).
 
-* Tue May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-2
+* Thu May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-2
 - CHANGED: translations migrated to crowdin.com
 - FIX: Added trigger when settings are changed, to update coverpage item states immediately.
 - ADDED: Translation remark in settings page.
