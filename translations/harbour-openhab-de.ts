@@ -70,15 +70,15 @@
     </message>
     <message>
         <source>Cover item failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Cover-Item fehlgeschlagen</translation>
     </message>
     <message>
         <source>Could not load %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>Konnte %1 nicht laden (%2).</translation>
     </message>
     <message>
         <source>Unexpected answer</source>
-        <translation type="unfinished"></translation>
+        <translation>Unerwartete Antwort</translation>
     </message>
 </context>
 <context>
@@ -123,19 +123,19 @@
     </message>
     <message>
         <source>Log in</source>
-        <translation type="unfinished"></translation>
+        <translation>Einloggen</translation>
     </message>
     <message>
         <source>The server asks for a login (%1).</source>
-        <translation type="unfinished"></translation>
+        <translation>Der Server fordert eine Anmeldung an (%1).</translation>
     </message>
     <message>
         <source>The server asks for a login.</source>
-        <translation type="unfinished"></translation>
+        <translation>Der Server fordert eine Anmeldung an.</translation>
     </message>
     <message>
         <source>Username</source>
-        <translation type="unfinished">Benutzername</translation>
+        <translation>Benutzername</translation>
     </message>
 </context>
 <context>
