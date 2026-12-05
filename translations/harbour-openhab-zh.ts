@@ -68,6 +68,18 @@
         <source>Could not send command to %1 (%2).</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Cover item failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not load %1 (%2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unexpected answer</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>InputDialog</name>

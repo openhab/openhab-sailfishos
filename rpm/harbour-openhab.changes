@@ -28,6 +28,7 @@
 - ADDED: Confirmation dialog for sitemap commands (confirmCmd, openHAB 5.3 and later)
 - ADDED: Buttongrid shows nested Button elements
 - ADDED: Cover actions can use Next and Previous icons
+- ADDED: Notification when a cover item cannot be loaded (once, not on every refresh)
 
 * Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)
