@@ -33,7 +33,7 @@ Page {
 
     readonly property string fullApiUrl: sitemapName.indexOf("http") === 0
         ? normalizeRestUrl(sitemapName)
-        : settings.base_url + "/rest/sitemaps/" + sitemapName
+        : connection.baseUrl + "/rest/sitemaps/" + sitemapName
 
     ListModel {
         id: sitemapModel
@@ -52,8 +52,132 @@ Page {
         return OpenHabApi.authHeader(settings.apiConfig())
     }
 
-    function sendCommand(itemName, command) {
-        OpenHabApi.sendCommand(settings.apiConfig(), itemName, command)
+    // noRefresh: for the press half of a press/release button -- a reload
+    // while the finger is down could rebuild the button and lose the release.
+    // onDone (optional) runs once the request has finished, either way.
+    function sendCommand(itemName, command, noRefresh, onDone) {
+        OpenHabApi.sendCommand(settings.apiConfig(), itemName, command,
+                               onDone ? function() { onDone() } : undefined,
+                               onDone ? function() { onDone() } : undefined)
+        // The server re-evaluates confirmCmd rules (and visibility, labels)
+        // after the state change; SSE only carries item states, so fetch the
+        // page again shortly after a command.
+        if (!noRefresh) refreshAfterCommandTimer.restart()
+    }
+
+    Timer {
+        id: refreshAfterCommandTimer
+        interval: 1000
+        onTriggered: fetchSitemap()
+    }
+
+    // ── Command confirmation (sitemap parameter confirmCmd, openHAB 5.3+) ──
+    //
+    // The server evaluates the widget's confirmCmd setting/rules and sends
+    // the text to show as widget.commandConfirmMessage; no text means no
+    // confirmation. Older servers never send the field.
+
+    /** Confirmation text for a widget, "" when none is needed. */
+    function confirmMessageOf(widget) {
+        return (widget && widget.commandConfirmMessage)
+                ? String(widget.commandConfirmMessage) : ""
+    }
+
+    /** Widget label without the [state] part, for the dialog title. */
+    function widgetLabelOf(widget) {
+        var lbl = widget && widget.label ? String(widget.label) : ""
+        lbl = lbl.replace(/\s*\[.*\]/, "").trim()
+        if (lbl === "" && widget && widget.item)
+            lbl = widget.item.label || widget.item.name || ""
+        return lbl
+    }
+
+    // A page cannot be pushed while the page stack is animating (e.g. right
+    // after a SelectionPage or InputDialog was closed), so wait for it.
+    function pushWhenIdle(action) {
+        if (!pageStack.busy) {
+            action()
+            return
+        }
+        var handler = function() {
+            if (pageStack.busy) return
+            pageStack.busyChanged.disconnect(handler)
+            action()
+        }
+        pageStack.busyChanged.connect(handler)
+    }
+
+    /**
+     * Run sendAction, after asking first when message is not empty.
+     * onCancelled (optional) lets a control jump back to the item state.
+     */
+    function confirmThen(message, label, commandText, sendAction, onCancelled) {
+        if (!message) {
+            sendAction()
+            return
+        }
+        pushWhenIdle(function() {
+            var dlg = pageStack.push(Qt.resolvedUrl("ConfirmCommandDialog.qml"), {
+                "message": message,
+                "widgetLabel": label,
+                "commandText": commandText
+            })
+            dlg.accepted.connect(sendAction)
+            dlg.rejected.connect(function() {
+                if (!onCancelled) return
+                // The control may have been destroyed by a page reload
+                // while the dialog was open.
+                try { onCancelled() } catch (e) {
+                    console.log("[SitemapPage] reset after cancel skipped: " + e)
+                }
+            })
+        })
+    }
+
+    /**
+     * Send a command from a sitemap widget, honouring its confirmCmd setting.
+     * commandText is what the dialog shows (defaults to the command).
+     */
+    function sendWidgetCommand(widget, command, commandText, onCancelled) {
+        if (!widget || !widget.item || !widget.item.name) return
+        var itemName = widget.item.name
+        confirmThen(confirmMessageOf(widget), widgetLabelOf(widget),
+                    commandText || command,
+                    function() { sendCommand(itemName, command) },
+                    onCancelled)
+    }
+
+    /**
+     * Buttongrid button tap, after confirmation if message is set. A button
+     * with a release command that had to be confirmed is released right
+     * after the command: the finger has left the button by then.
+     */
+    function sendButtonCommand(itemName, command, releaseCommand, message, label, commandText) {
+        confirmThen(message, label, commandText, function() {
+            if (!releaseCommand) {
+                sendCommand(itemName, command)
+                return
+            }
+            var press = sendPress(itemName, command)
+            sendRelease(press, itemName, releaseCommand)
+        })
+    }
+
+    // Press/release buttons: the release command must not overtake the press
+    // command on the network, so it waits until the press request is done.
+    function sendPress(itemName, command) {
+        var press = { done: false, release: null }
+        sendCommand(itemName, command, true, function() {
+            press.done = true
+            if (press.release !== null) sendCommand(itemName, press.release)
+        })
+        return press
+    }
+
+    function sendRelease(press, itemName, releaseCommand) {
+        if (!press) return
+        if (press.done) sendCommand(itemName, releaseCommand)
+        else press.release = releaseCommand
     }
 
     // ── NFC ────────────────────────────────────────────────────────────
@@ -119,7 +243,7 @@ Page {
         var restIndex = url.indexOf("/rest/");
         if (restIndex === -1) return url;
 
-        return settings.base_url + url.substring(restIndex);
+        return connection.baseUrl + url.substring(restIndex);
     }
 
     /**
@@ -234,11 +358,38 @@ Page {
                     var btnArr = [];
                     for (var bi = 0; bi < rawBtns.length; bi++) {
                         var b = rawBtns[bi];
+                        // Inline buttons=[...] act on the grid's own item;
+                        // item stays empty and the grid's settings apply.
                         btnArr.push({
                             "row":     b.row     !== undefined ? b.row     : 1,
                             "column":  b.column  !== undefined ? b.column  : (bi + 1),
                             "label":   b.label   || "",
-                            "command": b.command || ""
+                            "command": b.command || "",
+                            "item":    "",
+                            "state":   "",
+                            "stateless": false,
+                            "releaseCommand": "",
+                            "confirm": ""
+                        });
+                    }
+                    // Button elements nested in the grid, each
+                    // with its own item, state and confirmCmd. Hidden ones
+                    // (visibility rules) are not sent by the server.
+                    var childBtns = widget.widgets || [];
+                    for (var ci = 0; ci < childBtns.length; ci++) {
+                        var cb = childBtns[ci];
+                        if (cb.type !== "Button" || !cb.item || !cb.item.name) continue;
+                        btnArr.push({
+                            "row":     cb.row    !== undefined ? cb.row    : 1,
+                            "column":  cb.column !== undefined ? cb.column : (ci + 1),
+                            "label":   (cb.label || "").replace(/\s*\[.*\]/, "").trim(),
+                            "command": cb.command || "",
+                            "item":    cb.item.name,
+                            "state":   (cb.item.state !== undefined && cb.item.state !== null)
+                                       ? String(cb.item.state) : "",
+                            "stateless": cb.stateless === true,
+                            "releaseCommand": cb.releaseCommand || "",
+                            "confirm": cb.commandConfirmMessage || ""
                         });
                     }
                     var buttonsJson = JSON.stringify(btnArr);
@@ -338,20 +489,21 @@ Page {
       if (initialPageData && initialPageData.widgets) {
           populateSitemap(initialPageData);
       }
+      _shownBaseUrl = connection.baseUrl
       fetchSitemap()
 
       if (!sseManager) {
           console.error("[SitemapPage] SSEManager not available!");
       } else if (!isSubPage) {
           // Top-level sitemap: (re)start SSE; this page becomes its owner
-          SseEvents.startSSE(sseManager, settings.base_url, sitemapModel,
-                             settings.username_local, settings.decodePassword(settings.password_local));
+          SseEvents.startSSE(sseManager, connection.baseUrl, sitemapModel,
+                             connection.username, connection.password);
           console.log("[SitemapPage] SSE started (top-level sitemap)");
       } else {
           // Sub-page: usually opened on top of a running sitemap and just
           // rebinds; opened on its own (NFC tag, app start) it starts SSE.
-          SseEvents.attachModel(sseManager, settings.base_url, sitemapModel,
-                                settings.username_local, settings.decodePassword(settings.password_local));
+          SseEvents.attachModel(sseManager, connection.baseUrl, sitemapModel,
+                                connection.username, connection.password);
           console.log("[SitemapPage] SSE attached to sub-page");
       }
    }
@@ -363,6 +515,27 @@ Page {
            console.log("[SitemapPage] SSE stopped (owning page destroyed)");
        } else {
            console.log("[SitemapPage] Page destroyed, SSE left running");
+       }
+   }
+
+   // Local to remote switch (network change, app back in the foreground):
+   // the URLs above follow connection.baseUrl through their bindings, but
+   // the page content and the SSE stream have to be fetched again.
+   property string _shownBaseUrl: ""
+   Connections {
+       target: connection
+       onActiveChanged: {
+           if (connection.type === "none") return
+           if (page._shownBaseUrl === "" || page._shownBaseUrl === connection.baseUrl) return
+           page._shownBaseUrl = connection.baseUrl
+           console.log("[SitemapPage] connection changed, reloading " + page.sitemapName)
+           // Only the visible page takes over the stream; pages below
+           // reconnect when they become active again (onStatusChanged).
+           if (sseManager && page.status === PageStatus.Active) {
+               SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
+                                    connection.username, connection.password)
+           }
+           fetchSitemap()
        }
    }
 
@@ -378,8 +551,8 @@ Page {
                 // that is false until the first data arrives, so a connection
                 // started just before would be torn down and rebuilt. Dropped
                 // streams are reconnected by SSEManager itself.
-                SseEvents.startSSE(sseManager, settings.base_url, sitemapModel,
-                                   settings.username_local, settings.decodePassword(settings.password_local));
+                SseEvents.startSSE(sseManager, connection.baseUrl, sitemapModel,
+                                   connection.username, connection.password);
                 console.log("[SitemapPage] SSE restarted after returning to sitemap page");
            } else {
                // SSE still running – just rebind to our model
@@ -393,6 +566,34 @@ Page {
    }
 
 
+    // Opens the sitemap selection (navigation) page; used by the burger
+    // button in the toolbar and by the pull-down menu entry.
+    function openNavigation() {
+        // Open the sitemap selection page
+        var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
+        selectionPage.pageCompleted.connect(function(selPage) {
+            selPage.sitemapSelected.connect(function(name, label) {
+                settings.lastVisitedPage = name
+                console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
+
+                // Pop the selection page first to return to this SitemapPage
+                pageStack.pop()
+
+                // Update the current SitemapPage in-place instead of pushing a new one
+                page.sitemapName = name
+                page.pageTitle = label
+
+                // Restart SSE and re-fetch sitemap for the newly selected sitemap
+                SseEvents.restartSSE(sseManager, connection.baseUrl, sitemapModel,
+                                     connection.username, connection.password)
+                // Drop the old sitemap's rows so a failing load
+                // shows the error instead of the previous sitemap.
+                sitemapModel.clear()
+                fetchSitemap()
+            })
+        })
+    }
+
     // --- UI Components ---
     // Here you can define components per openHAB widget type to display them within the sitemap.
 
@@ -401,62 +602,49 @@ Page {
         id: toolbarComp
         Item {
             width: listView.width
-            height: Theme.itemSizeMedium
+            // Top spacer keeps the title and menu button clear of the
+            // status bar / notch in portrait (landscape is inset by the OS).
+            height: toolbarBar.height + notchSpacer
+            readonly property real notchSpacer: page.isPortrait ? Theme.itemSizeSmall / 2 : 0
 
+            // Background spans spacer and bar so the notch area matches the bar
             Rectangle {
                 anchors.fill: parent
                 color: Theme.rgba(Theme.highlightBackgroundColor, 0.15)
             }
 
-            Label {
-                id: titleLabel
-                text: qsTr(pageTitle)
-                color: Theme.highlightColor
-                font.pixelSize: Theme.fontSizeLarge
-                anchors {
-                    verticalCenter: parent.verticalCenter
-                    left: parent.left
-                    leftMargin: Theme.horizontalPageMargin
-                    right: menuButtonHeader.left
-                    rightMargin: Theme.paddingMedium
+            Item {
+                id: toolbarBar
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: Theme.itemSizeMedium
+
+                Label {
+                    id: titleLabel
+                    text: qsTr(pageTitle)
+                    color: Theme.highlightColor
+                    font.pixelSize: Theme.fontSizeLarge
+                    anchors {
+                        verticalCenter: parent.verticalCenter
+                        left: parent.left
+                        leftMargin: Theme.horizontalPageMargin
+                        right: menuButtonHeader.left
+                        rightMargin: Theme.paddingMedium
+                    }
+                    horizontalAlignment: Text.AlignLeft
+                    truncationMode: TruncationMode.Fade
                 }
-                horizontalAlignment: Text.AlignLeft
-                truncationMode: TruncationMode.Fade
-            }
 
-            // Sitemap/Navigation menu button
-            IconButton {
-                id: menuButtonHeader
-                icon.source: "image://theme/icon-m-menu"
-                anchors {
-                    verticalCenter: parent.verticalCenter
-                    right: parent.right
-                    rightMargin: Theme.horizontalPageMargin
-                }
-                onClicked: {
-                    // Open the sitemap selection page
-                    var selectionPage = pageStack.animatorPush(Qt.resolvedUrl("SitemapSelectionPage.qml"))
-                    selectionPage.pageCompleted.connect(function(selPage) {
-                        selPage.sitemapSelected.connect(function(name, label) {
-                            settings.lastVisitedPage = name
-                            console.log("[SitemapPage] Sitemap selected: " + settings.lastVisitedPage)
-
-                            // Pop the selection page first to return to this SitemapPage
-                            pageStack.pop()
-
-                            // Update the current SitemapPage in-place instead of pushing a new one
-                            page.sitemapName = name
-                            page.pageTitle = label
-
-                            // Restart SSE and re-fetch sitemap for the newly selected sitemap
-                            SseEvents.restartSSE(sseManager, settings.base_url, sitemapModel,
-                                                 settings.username_local, settings.decodePassword(settings.password_local))
-                            // Drop the old sitemap's rows so a failing load
-                            // shows the error instead of the previous sitemap.
-                            sitemapModel.clear()
-                            fetchSitemap()
-                        })
-                    })
+                // Sitemap/Navigation menu button
+                IconButton {
+                    id: menuButtonHeader
+                    icon.source: "image://theme/icon-m-menu"
+                    anchors {
+                        verticalCenter: parent.verticalCenter
+                        right: parent.right
+                        rightMargin: Theme.horizontalPageMargin
+                    }
+                    onClicked: page.openNavigation()
                 }
             }
         }
@@ -476,10 +664,10 @@ Page {
                 sourceSize.width: width
                 sourceSize.height: height
                 visible: parent.iconName !== "" && parent.iconName !== "none"
-                source: parent.iconName ? settings.base_url + "/icon/" + parent.iconName + "?format=png&anyFormat=true" : ""
+                source: parent.iconName ? connection.baseUrl + "/icon/" + parent.iconName + "?format=png&anyFormat=true" : ""
                 onStatusChanged: {
                     if (status === Image.Error && source.toString().indexOf("format=png") !== -1) {
-                        source = settings.base_url + "/icon/" + parent.iconName + "?format=svg";
+                        source = connection.baseUrl + "/icon/" + parent.iconName + "?format=svg";
                     }
                 }
             }
@@ -511,6 +699,13 @@ Page {
                     // fetch current sitemap
                     fetchSitemap()
                 }
+            }
+
+            // Same as the burger button in the toolbar; last entry so it is
+            // the first one reached when pulling down.
+            MenuItem {
+                text: qsTr("Navigation")
+                onClicked: page.openNavigation()
             }
         }
 
@@ -626,7 +821,7 @@ Page {
             }
             width: listView.width
             contentHeight: Theme.itemSizeMedium
-            onClicked: sendCommand(widget.item.name, currentState === "ON" ? "OFF" : "ON")
+            onClicked: sendWidgetCommand(widget, currentState === "ON" ? "OFF" : "ON")
 
             Row {
                 anchors.fill: parent
@@ -706,7 +901,9 @@ Page {
                 }
 
                 onReleased: {
-                    sendCommand(widget.item.name, Math.round(value).toString());
+                    // Cancelled: jump back to the item's state
+                    sendWidgetCommand(widget, Math.round(value).toString(), "",
+                                      function() { slider.value = sliderItem._externalValue; });
                 }
             }
         }
@@ -767,21 +964,21 @@ Page {
                     width: Theme.iconSizeMedium
                     anchors.verticalCenter: parent.verticalCenter
                     icon.source: "image://theme/icon-m-up"
-                    onClicked: if (widget.item && widget.item.name) sendCommand(widget.item.name, "UP")
+                    onClicked: sendWidgetCommand(widget, "UP")
                 }
 
                 IconButton {
                     width: Theme.iconSizeMedium
                     anchors.verticalCenter: parent.verticalCenter
                     icon.source: "image://theme/icon-m-stop"
-                    onClicked: if (widget.item && widget.item.name) sendCommand(widget.item.name, "STOP")
+                    onClicked: sendWidgetCommand(widget, "STOP")
                 }
 
                 IconButton {
                     width: Theme.iconSizeMedium
                     anchors.verticalCenter: parent.verticalCenter
                     icon.source: "image://theme/icon-m-down"
-                    onClicked: if (widget.item && widget.item.name) sendCommand(widget.item.name, "DOWN")
+                    onClicked: sendWidgetCommand(widget, "DOWN")
                 }
             }
         }
@@ -907,9 +1104,8 @@ Page {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: {
-                                    if (widget.item && widget.item.name) {
-                                        sendCommand(widget.item.name, mappingBtn.mapping.command);
-                                    }
+                                    sendWidgetCommand(widget, mappingBtn.mapping.command,
+                                                      mappingBtn.mapping.label || mappingBtn.mapping.command);
                                 }
                             }
                         }
@@ -982,9 +1178,14 @@ Page {
                 var selPage = pageStack.animatorPush(Qt.resolvedUrl("SelectionPage.qml"), props);
                 selPage.pageCompleted.connect(function(pg) {
                     pg.commandSelected.connect(function(command) {
-                        if (widget.item && widget.item.name) {
-                            sendCommand(widget.item.name, command);
+                        var commandText = command;
+                        for (var i = 0; i < mappings.length; i++) {
+                            if (mappings[i].command === command) {
+                                commandText = mappings[i].label || command;
+                                break;
+                            }
                         }
+                        sendWidgetCommand(widget, command, commandText);
                     });
                 });
             }
@@ -1050,9 +1251,7 @@ Page {
                     "initialHue":         hsb.h,
                     "initialSaturation":  hsb.s,
                     "initialBrightness":  hsb.b,
-                    "baseUrl":            settings.base_url,
-                    "username":           settings.username_local,
-                    "password":           settings.decodePassword(settings.password_local)
+                    "confirmMessage":     page.confirmMessageOf(widget)
                 });
             }
 
@@ -1275,10 +1474,10 @@ Page {
                         onPressed:          ctpItem.sliderValue = posToValue(mouseX)
                         onPositionChanged:  if (pressed) ctpItem.sliderValue = posToValue(mouseX)
                         onReleased: {
-                            if (widget.item && widget.item.name) {
-                                sendCommand(widget.item.name,
-                                            Math.round(ctpItem.sliderValue).toString());
-                            }
+                            var kelvin = Math.round(ctpItem.sliderValue);
+                            // Cancelled: jump back to the item's state
+                            sendWidgetCommand(widget, kelvin.toString(), kelvin + " K",
+                                              function() { ctpItem.sliderValue = ctpItem._parsedTemp; });
                         }
                     }
                 }
@@ -1384,7 +1583,7 @@ Page {
                             // Round to avoid floating-point precision issues
                             var decimals = (stepValue.toString().split('.')[1] || '').length;
                             newVal = parseFloat(newVal.toFixed(decimals));
-                            sendCommand(widget.item.name, newVal.toString());
+                            sendWidgetCommand(widget, newVal.toString());
                         }
                     }
                 }
@@ -1410,7 +1609,7 @@ Page {
                             if (newVal > maxValue) newVal = maxValue;
                             var decimals = (stepValue.toString().split('.')[1] || '').length;
                             newVal = parseFloat(newVal.toFixed(decimals));
-                            sendCommand(widget.item.name, newVal.toString());
+                            sendWidgetCommand(widget, newVal.toString());
                         }
                     }
                 }
@@ -1948,9 +2147,7 @@ Page {
                 })
                 dlgPage.pageCompleted.connect(function(dlg) {
                     dlg.commandSent.connect(function(value) {
-                        if (widget.item && widget.item.name) {
-                            sendCommand(widget.item.name, value)
-                        }
+                        sendWidgetCommand(widget, value)
                     })
                 })
             }
@@ -2076,6 +2273,19 @@ Page {
 
             readonly property string displayLabel: (widget.label || "").replace(/\s*\[.*\]/, "")
 
+            // Nested Button elements have their own confirmCmd; inline buttons use the grid's.
+            function confirmFor(btn) {
+                return btn.item ? (btn.confirm || "") : page.confirmMessageOf(widget);
+            }
+
+            function clickButton(btn) {
+                var itemName = btn.item || (widget.item ? widget.item.name : "");
+                if (!itemName || !btn.command) return;
+                var title = btn.item ? (btn.label || displayLabel) : page.widgetLabelOf(widget);
+                page.sendButtonCommand(itemName, btn.command, btn.releaseCommand || "",
+                                       confirmFor(btn), title, btn.label || btn.command);
+            }
+
             readonly property var buttonsByRow: {
                 var rowMap = {};
                 var rowOrder = [];
@@ -2176,7 +2386,10 @@ Page {
                                     Rectangle {
                                         id: btnRect
                                         property var btn: modelData
-                                        property bool isActive: currentState !== "" && currentState === btn.command
+                                        // Nested Button elements carry their own item and state
+                                        readonly property string btnState: btn.item ? btn.state : currentState
+                                        property bool isActive: !btn.stateless && btnState !== ""
+                                                                && btnState === btn.command
                                         property bool isPressed: btnMouseArea.pressed
 
                                         width: Math.max(0,
@@ -2216,10 +2429,30 @@ Page {
                                         MouseArea {
                                             id: btnMouseArea
                                             anchors.fill: parent
-                                            onClicked: {
-                                                if (widget.item && widget.item.name) {
-                                                    sendCommand(widget.item.name, btn.command);
+                                            // Without confirmation a releaseCommand button sends
+                                            // its command on press and the release command on release.
+                                            readonly property bool pressRelease: !!btn.item && !!btn.releaseCommand
+                                                                                 && buttongridItem.confirmFor(btn) === ""
+                                            property var _press: null
+
+                                            function release() {
+                                                if (!_press) return;
+                                                page.sendRelease(_press, btn.item, btn.releaseCommand);
+                                                _press = null;
+                                            }
+
+                                            onPressed: {
+                                                if (pressRelease) {
+                                                    refreshAfterCommandTimer.stop();
+                                                    _press = page.sendPress(btn.item, btn.command);
                                                 }
+                                            }
+                                            onReleased: release()
+                                            onCanceled: release()
+                                            Component.onDestruction: release()
+                                            onClicked: {
+                                                if (pressRelease) return;   // handled on press/release
+                                                buttongridItem.clickButton(btn);
                                             }
                                         }
                                     }
@@ -2236,7 +2469,7 @@ Page {
     }
 
     // Chart component – fetches the openHAB chart as an image from the /chart endpoint.
-    // URL pattern: {base_url}/chart?items={item.name}&period={period}&legend={legend}
+    // URL pattern: {connection.baseUrl}/chart?items={item.name}&period={period}&legend={legend}
     // The image is automatically reloaded when the refresh timer expires.
     Component {
         id: chartComp
@@ -2288,7 +2521,7 @@ Page {
                 // Cache-busting: forces image reload after timer fires
                 params.push("t=" + _cacheBust);
 
-                return settings.base_url + "/chart?" + params.join("&");
+                return connection.baseUrl + "/chart?" + params.join("&");
             }
 
             // Refresh timer

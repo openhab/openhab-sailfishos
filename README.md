@@ -16,9 +16,19 @@ The documentation is available at [www.openhab.org/docs/](https://www.openhab.or
 <p align="center">
 <a href="https://github.com/openhab/openhab-sailfishos/releases"><img src="docs/images/get-it-on-logos/get-it-on-jollaStore.png" alt="Get it on the Jolla Store" height="55"></a>
 <a href="https://openrepos.net/content/openhabfoundationev/openhab-smart-home-automation"><img src="docs/images/get-it-on-logos/get-it-on-openrepos.png" alt="Get it on OpenRepos" height="55"></a>
-<!--<a href="https://sailfishos-chum.github.io/apps/harbour-ferry/"><img src="docs/images/get-it-on-logos/get-it-on-chum.png" alt="Get it on CHUM" height="55"></a>-->
+<!--<a href="https://sailfishos-chum.github.io/apps/harbour-openhab/"><img src="docs/images/get-it-on-logos/get-it-on-chum.png" alt="Get it on CHUM" height="55"></a>-->
 <a href="https://github.com/openhab/openhab-sailfishos/releases"><img src="docs/images/get-it-on-logos/direct-rpm-download.png" alt="Direct RPM Download" height="55"></a>
 </p>
+
+### Add to Harpoon
+
+[Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon) installs Sailfish OS apps straight from their repository and keeps them up to date. In Harpoon, pull down, choose **Add app** and then **Scan QR code**:
+
+<p align="center">
+<a href="https://github.com/JuhaniLehtimaeki/Harpoon"><img src="docs/images/add-to-harpoon.png" alt="QR code: https://github.com/openhab/openhab-sailfishos" width="200"></a>
+</p>
+
+The code contains the repository address, `https://github.com/openhab/openhab-sailfishos` - you can also type or paste it into **Add app**.
 
 ## Features
 
@@ -27,9 +37,12 @@ The documentation is available at [www.openhab.org/docs/](https://www.openhab.or
 - Display your Main UI Webview
 - Display your sitemaps and widgets and control your devices from your mobile device
 - Supported widgets/element-types within sitemap: Frame, Text, Group, Switch, Switches with Button-Mappings, Selections, Slider, Rollershutter, Colorpicker, Setpoint, Image, Mapview, Input, Webview, Video, Colortemperaturepicker, Buttongrid, Chart
+- Confirmation dialog before a command is sent, if the sitemap element asks for it (`confirmCmd`, openHAB 5.3 or later)
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
 - Notifications when a CoverAction or NFC command fails
+- Remote access via openHAB Cloud (myopenhab.org or self-hosted): the app uses the local server when it is reachable and switches to the remote server otherwise
+- Notifications from openHAB rules (`sendNotification`, `sendBroadcastNotification`) via openHAB Cloud while the app is running, with a notification history and opening the notification's target on tap
 - NFC Tag support: Write item commands or sitemap pages to NFC tags and trigger them by laying the tag on your phone - compatible with tags written by the openHAB Android app (NFC Forum Type 2 tags like NTAG21x; Type 5 tags like ICODE SLIX are not supported by Sailfish OS)
 
 <img src="docs/images/main-ui.png" alt="Main UI" width=200px> <img src="docs/images/sitemap-1.png" alt="sitemap view" width=200px> <img src="docs/images/sitemap-2.png" alt="Sitemap view" width=200px>
@@ -43,10 +56,8 @@ For more screenshots, see [docs/images/](docs/images/) in the GitHub repository.
 
 ## Roadmap
 
-- Add support for remote access (via openHAB cloud)
-- Add App Notifications (via openHAB cloud)
+- Notifications while the app is closed and real push via UnifiedPush (openHAB add-on)
 - Add support for openHAB tiles (HABPanel, Basic UI, etc.)
-- Add support for widget-confirm-button via Sitemap
 - Show Item History (context menu on item in sitemap)
 
 ## Contributing to the project

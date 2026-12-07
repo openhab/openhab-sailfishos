@@ -3,7 +3,7 @@
 Name:       harbour-openhab
 
 Summary:    openHAB client for Sailfish OS
-Version:    0.4
+Version:    0.5
 Release:    1
 License:    EPL-2.0
 URL:        www.openhab.org
@@ -16,6 +16,8 @@ Requires:   sailfish-components-webview-qt5-popups
 Requires:   sailfish-components-webview-qt5-pickers
 # NFC read/write feedback goes through the system notification area
 Requires:   nemo-qml-plugin-notifications-qt5
+# Tapping a notification calls the app over D-Bus
+Requires:   nemo-qml-plugin-dbus-qt5
 #Requires:   qt5-qtimageformats-plugin-webp - maybe required for displaying of item type "Image", but should be installed automatically.
 #Requires:   qt5-qtmultimedia-plugin-mediaservice-gstmediaplayer #If a future implementation switches back to QtMultimedia's Video QML type, add this line
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
@@ -26,9 +28,37 @@ BuildRequires:  desktop-file-utils
 BuildRequires:  pkgconfig(qt5embedwidget)
 BuildRequires:  pkgconfig(Qt5Test)
 BuildRequires:  pkgconfig(Qt5DBus)
+BuildRequires:  pkgconfig(Qt5Network)
+BuildRequires:  pkgconfig(nemonotifications-qt5)
 
 %description
-This app is a native client for openHAB which allows easy access to your sitemaps. The documentation is available at www.openhab.org/docs/.
+This native app brings your main-ui and sitemaps from openHAB directly to your Sailfish OS smartphone.
+
+The documentation is available at www.openhab.org/docs/
+
+%if 0%{?_chum}
+Title: openHAB
+Type: desktop-application
+DeveloperName: openHAB-Foundation-e.V.
+Categories:
+ - Utility
+ - Network
+Custom:
+  Repo: https://github.com/openhab/openhab-sailfishos
+PackageIcon: https://github.com/openhab/openhab-sailfishos/raw/main/icons/172x172/harbour-openhab.png
+Screenshots:
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-1.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-2.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/navigation-page.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/main-ui.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/settings-1.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/cover-with-coveractions.png
+ - https://github.com/openhab/openhab-sailfishos/raw/main/docs/images/sitemap-nfc.png
+Links:
+  Homepage: https://www.openhab.org
+  Help: https://forum.sailfishos.org/t/openhab-native-app-for-smart-home-automation
+  Bugtracker: https://github.com/openhab/openhab-sailfishos/issues
+%endif
 
 %prep
 %setup -q -n %{name}-%{version}
@@ -142,6 +172,37 @@ if [ "$_can_execute" -eq 1 ]; then
     ./tst_nfccodec || exit 1
 else
     echo "── Skipping tst_nfccodec execution (cross-compiled for %{_arch}) ──"
+fi
+
+echo "── Building ConnectionManager tests (out-of-tree) ──"
+# Local/remote selection against HTTP servers on 127.0.0.1 -- no internet
+# access needed; skipped by the test itself if loopback HTTP is unusable.
+CONNTEST_BUILDDIR="%{_builddir}/test-build-connectionmanager"
+rm -rf "$CONNTEST_BUILDDIR"
+mkdir -p "$CONNTEST_BUILDDIR"
+cd "$CONNTEST_BUILDDIR"
+"$QMAKE" "$SRCDIR/tests/unittest/connectionmanager.pro"
+make %{?_smp_mflags}
+if [ "$_can_execute" -eq 1 ]; then
+    echo "── Running tst_connectionmanager ──"
+    ./tst_connectionmanager || exit 1
+else
+    echo "── Skipping tst_connectionmanager execution (cross-compiled for %{_arch}) ──"
+fi
+
+echo "── Building cloud notification tests (out-of-tree) ──"
+# Parser, history file and polling against an HTTP server on 127.0.0.1.
+CLOUDTEST_BUILDDIR="%{_builddir}/test-build-cloudnotifications"
+rm -rf "$CLOUDTEST_BUILDDIR"
+mkdir -p "$CLOUDTEST_BUILDDIR"
+cd "$CLOUDTEST_BUILDDIR"
+"$QMAKE" "$SRCDIR/tests/unittest/cloudnotifications.pro"
+make %{?_smp_mflags}
+if [ "$_can_execute" -eq 1 ]; then
+    echo "── Running tst_cloudnotifications ──"
+    ./tst_cloudnotifications || exit 1
+else
+    echo "── Skipping tst_cloudnotifications execution (cross-compiled for %{_arch}) ──"
 fi
 
 echo "── Building QML / JS tests (out-of-tree) ──"

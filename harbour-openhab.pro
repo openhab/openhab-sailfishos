@@ -17,18 +17,20 @@ CONFIG += link_pkgconfig
 
 # NFC talks to nfcd over the D-Bus system bus
 QT += dbus
+# Connection probing (local/remote) and QML request auth
+QT += network
 
 SOURCES += src/harbour-openhab.cpp\
     src/ssemanager.cpp \
     src/nfccodec.cpp \
-    src/nfcmanager.cpp
+    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp     src/cloud/notificationhistorymodel.cpp
 
 RESOURCES += \
     ressources.qrc
 
 HEADERS += src/ssemanager.h \
     src/nfccodec.h \
-    src/nfcmanager.h
+    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/cloud/notificationhistorymodel.h     src/notificationhints.h
 
 DISTFILES += qml/harbour-openhab.qml \
     .editorconfig \
@@ -41,6 +43,7 @@ DISTFILES += qml/harbour-openhab.qml \
     icons/cover-background1.png \
     icons/harbour-openhab.svg \
     qml/components/CoverActionIconComboBox.qml \
+    qml/components/SettingsSection.qml \
     qml/cover/CoverPage.qml \
     qml/pages/LegalPage.qml \
     qml/pages/MainUiPage.qml \
@@ -49,7 +52,9 @@ DISTFILES += qml/harbour-openhab.qml \
     qml/pages/SelectionPage.qml \
     qml/pages/ColorPickerPage.qml \
     qml/pages/InputDialog.qml \
+    qml/pages/ConfirmCommandDialog.qml \
     qml/pages/NfcPage.qml \
+    qml/pages/NotificationsPage.qml \
     qml/pages/NfcWritePage.qml \
     qml/pages/NfcCommandPage.qml \
     qml/pages/SitemapSelectionPage.qml \
@@ -57,6 +62,7 @@ DISTFILES += qml/harbour-openhab.qml \
     qml/components/SitemapPullDownMenu.qml \
     qml/base/Settings.qml \
     qml/base/data/item-commands.json \
+    qml/base/utilities/ClickTarget.js \
     qml/base/utilities/NfcUri.js \
     qml/base/utilities/OpenHabApi.js \
     qml/base/utilities/SitemapLoader.js \
@@ -71,7 +77,7 @@ DISTFILES += qml/harbour-openhab.qml \
 
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172
 
-VERSION = 0.4
+VERSION = 0.5
 RELEASE = 1
 DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 DEFINES += APP_RELEASE=\\\"$$RELEASE\\\"
@@ -84,6 +90,9 @@ TRANSLATIONS += translations/harbour-openhab-*.ts
 
 #support the browser engine
 PKGCONFIG += qt5embedwidget
+
+# Notification hints (display on, lock screen) for cloud notifications
+PKGCONFIG += nemonotifications-qt5
 
 #CPP integration of Websockets
 #QT += core gui qml websockets network

@@ -158,6 +158,14 @@ private slots:
     void api_collectSitemapItems();
     void api_collectSitemapItemsSkipsReadOnly();
     void api_filterCommandableItems();
+
+    // ── ClickTarget: on-click of cloud notifications ──
+    void click_url();
+    void click_basicUiSitemap();
+    void click_basicUiSubPage();
+    void click_mainUiPath();
+    void click_mainUiPopup();
+    void click_rejects();
 };
 
 // ════════════════════════════════════════════════
@@ -198,6 +206,9 @@ void tst_JsLogic::initTestCase()
     // Only its pure helpers are exercised here; the XHR based functions need
     // a server and the Qt object, neither of which exists in QJSEngine.
     loadScript(QStringLiteral("../../qml/base/utilities/OpenHabApi.js"));
+
+    // ── Load ClickTarget.js (on-click of cloud notifications) ──
+    loadScript(QStringLiteral("../../qml/base/utilities/ClickTarget.js"));
 
     // ── MockModel (replaces QML ListModel for SSE tests) ──
     engine.evaluate(QStringLiteral(
@@ -714,6 +725,54 @@ void tst_JsLogic::api_filterCommandableItems() {
     QCOMPARE(engine.evaluate("r[0].label").toString(), QStringLiteral("Kitchen"));
     // No label -> the name stands in.
     QCOMPARE(engine.evaluate("r[1].label").toString(), QStringLiteral("Temp"));
+}
+
+// ════════════════════════════════════════════════
+//  ClickTarget – on-click of cloud notifications
+// ════════════════════════════════════════════════
+
+void tst_JsLogic::click_url() {
+    engine.evaluate("var c = parseClickTarget('https://www.openhab.org/x?a=1')");
+    QCOMPARE(engine.evaluate("c.kind").toString(), QStringLiteral("url"));
+    QCOMPARE(engine.evaluate("c.url").toString(), QStringLiteral("https://www.openhab.org/x?a=1"));
+}
+
+void tst_JsLogic::click_basicUiSitemap() {
+    engine.evaluate("var c = parseClickTarget('ui:/basicui/app?sitemap=demo')");
+    QCOMPARE(engine.evaluate("c.kind").toString(), QStringLiteral("sitemap"));
+    QCOMPARE(engine.evaluate("c.path").toString(), QStringLiteral("/demo"));
+    QCOMPARE(engine.evaluate("c.rootSitemap").toString(), QStringLiteral("demo"));
+}
+
+void tst_JsLogic::click_basicUiSubPage() {
+    engine.evaluate("var c = parseClickTarget('ui:navigate:/basicui/app?w=0100&sitemap=demo')");
+    QCOMPARE(engine.evaluate("c.kind").toString(), QStringLiteral("sitemap"));
+    QCOMPARE(engine.evaluate("c.path").toString(), QStringLiteral("/demo/0100"));
+    QCOMPARE(engine.evaluate("c.rootSitemap").toString(), QStringLiteral("demo"));
+}
+
+void tst_JsLogic::click_mainUiPath() {
+    engine.evaluate("var c = parseClickTarget('ui:navigate:/page/windows')");
+    QCOMPARE(engine.evaluate("c.kind").toString(), QStringLiteral("mainui"));
+    QCOMPARE(engine.evaluate("c.path").toString(), QStringLiteral("/page/windows"));
+    engine.evaluate("c = parseClickTarget('ui:/page/windows')");
+    QCOMPARE(engine.evaluate("c.path").toString(), QStringLiteral("/page/windows"));
+}
+
+void tst_JsLogic::click_mainUiPopup() {
+    engine.evaluate("var c = parseClickTarget('ui:popup:oh-clock-card')");
+    QCOMPARE(engine.evaluate("c.kind").toString(), QStringLiteral("mainui"));
+    QCOMPARE(engine.evaluate("c.path").toString(), QString());
+}
+
+void tst_JsLogic::click_rejects() {
+    QCOMPARE(engine.evaluate("parseClickTarget('').kind").toString(), QStringLiteral("none"));
+    QCOMPARE(engine.evaluate("parseClickTarget('command:Light:ON').kind").toString(), QStringLiteral("none"));
+    QCOMPARE(engine.evaluate("parseClickTarget('ui://evil.example/x').kind").toString(), QStringLiteral("none"));
+    QCOMPARE(engine.evaluate("parseClickTarget('ui:/basicui/app?sitemap=../x').kind").toString(), QStringLiteral("none"));
+    QCOMPARE(engine.evaluate("parseClickTarget('javascript:alert(1)').kind").toString(), QStringLiteral("none"));
+    QVERIFY(!engine.evaluate("hasClickTarget('rule:abc')").toBool());
+    QVERIFY(engine.evaluate("hasClickTarget('ui:/page/x')").toBool());
 }
 
 QTEST_MAIN(tst_JsLogic)

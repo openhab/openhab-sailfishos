@@ -11,6 +11,9 @@ Dialog {
         id: settings
     }
 
+    // Accordion: id of the one settings section that is open ("" = none).
+    property string openSection: "local"
+
     ListModel {
         id: availableSitemapModel
     }
@@ -24,6 +27,34 @@ Dialog {
         )
     }
 
+    // Order matches the entries of notificationSourceField.
+    readonly property var notificationSources: ["off", "cloud"]
+
+    function notificationSourceDescription(source) {
+        if (!remoteEnabledField.checked)
+            return qsTr("Notifications from openHAB Cloud need the remote server above.")
+        switch (source) {
+        case "cloud":
+            return qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.").arg(cloudNotifications.pollIntervalSec)
+        default:
+            return qsTr("Shows messages of openHAB rules as notifications. Choose where they come from.")
+        }
+    }
+
+    function notificationStatusText() {
+        switch (cloudNotifications.state) {
+        case "active":       return cloudNotifications.batterySaving
+                                    ? qsTr("Active, checks every %1 seconds (battery low or power saving).").arg(cloudNotifications.intervalSec)
+                                    : qsTr("Active, checks every %1 seconds.").arg(cloudNotifications.pollIntervalSec)
+        case "error":        return qsTr("Not reachable (%1), next try in %2 seconds.")
+                                    .arg(cloudNotifications.lastError).arg(cloudNotifications.intervalSec)
+        case "unauthorized": return qsTr("Login failed. Check user name and password of the remote server.")
+        case "notCloud":     return qsTr("The remote server is not an openHAB Cloud, it has no notifications.")
+        case "noRemote":     return qsTr("Enter user name and password of the remote server.")
+        default:             return ""
+        }
+    }
+
     function coverActionIconOptions() {
         return [
             { "name": "", "label": qsTr("Automatic") },
@@ -32,11 +63,38 @@ Dialog {
             { "name": "icon-cover-play", "label": qsTr("On") },
             { "name": "icon-cover-pause", "label": qsTr("Off") },
             { "name": "icon-cover-cancel", "label": qsTr("Stop") },
+            { "name": "icon-cover-previous", "label": qsTr("Previous") },
+            { "name": "icon-cover-next", "label": qsTr("Next") },
             { "name": "icon-cover-timer", "label": qsTr("Timer") },
             { "name": "icon-cover-favorite", "label": qsTr("Favorite") },
             { "name": "icon-cover-location", "label": qsTr("Location") },
             { "name": "icon-cover-new", "label": qsTr("New") }
         ]
+    }
+
+    // Results of the last "Test connection" (ConnectionManager result names).
+    property string testLocalResult: ""
+    property string testRemoteResult: ""
+
+    function testResultText(result) {
+        switch (result) {
+        case "ok":           return qsTr("reachable")
+        case "okNoCloud":    return qsTr("reachable, but not an openHAB Cloud (notifications will not be available)")
+        case "network":      return qsTr("not reachable")
+        case "unauthorized": return qsTr("login failed, check username and password")
+        case "offline":      return qsTr("openHAB Cloud reachable, but your openHAB server is not connected to it")
+        case "notOpenHab":   return qsTr("answers, but is not an openHAB server")
+        case "skipped":      return qsTr("no URL entered")
+        default:             return qsTr("request failed")
+        }
+    }
+
+    Connections {
+        target: connection
+        onTestFinished: {
+            settingspage.testLocalResult = localResult
+            settingspage.testRemoteResult = remoteResult
+        }
     }
 
     Component.onCompleted: { }
@@ -56,378 +114,551 @@ Dialog {
             }
 
             // ── General ──────────────────────────────────
-            SectionHeader {
-                text: qsTr("General")
-            }
+            SettingsSection {
+                title: qsTr("General")
+                sectionId: "general"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-            TextSwitch {
-                id: demoModeField
-                checked: settings.demoMode
-                text: qsTr("Demo Mode")
-                description: qsTr("If selected, Demo SiteMaps and DemoPages will be shown.")
+                TextSwitch {
+                    id: demoModeField
+                    checked: settings.demoMode
+                    text: qsTr("Demo Mode")
+                    description: qsTr("If selected, Demo SiteMaps and DemoPages will be shown.")
+                }
+
+                // Connection status & test
+                SectionHeader {
+                    text: qsTr("Connection test")
+                    font.pixelSize: Theme.fontSizeSmall
+                }
+
+                Label {
+                    visible: connection.remoteConfigured
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryHighlightColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("Currently: %1").arg(settings.connectionStatusText())
+                }
+
+                Item {
+                    width: 1
+                    height: Theme.paddingMedium
+                }
+
+                Button {
+                    id: testConnectionButton
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Test connection")
+                    enabled: !connection.testing && !demoModeField.checked
+                    onClicked: {
+                        settingspage.testLocalResult = ""
+                        settingspage.testRemoteResult = ""
+                        // Tests what is in the fields right now, saved or not.
+                        connection.testConnections(
+                            settings.normalizeUrl(baseUrlField.text),
+                            usernameLocalField.text, passwordLocalField.text,
+                            remoteEnabledField.checked ? settings.normalizeUrl(remoteUrlField.text) : "",
+                            usernameRemoteField.text.trim(), passwordRemoteField.text)
+                    }
+                }
+
+                BusyIndicator {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    size: BusyIndicatorSize.Small
+                    running: connection.testing
+                    visible: running
+                }
+
+                Label {
+                    visible: settingspage.testLocalResult !== ""
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: settingspage.testLocalResult === "ok" ? Theme.highlightColor : Theme.errorColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("Local server: %1").arg(settingspage.testResultText(settingspage.testLocalResult))
+                }
+
+                Label {
+                    visible: settingspage.testRemoteResult !== "" && settingspage.testRemoteResult !== "skipped"
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: settingspage.testRemoteResult === "ok" ? Theme.highlightColor
+                         : settingspage.testRemoteResult === "okNoCloud" ? Theme.secondaryHighlightColor
+                         : Theme.errorColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("Remote server: %1").arg(settingspage.testResultText(settingspage.testRemoteResult))
+                }
             }
 
             // ── NFC ──────────────────────────────────────
-            SectionHeader {
-                text: qsTr("NFC")
-            }
+            SettingsSection {
+                title: qsTr("NFC")
+                sectionId: "nfc"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-            TextSwitch {
-                id: nfcEnabledField
-                checked: settings.nfcEnabled && !demoModeField.checked
-                // Greyed out without a reader and in demo mode.
-                enabled: nfcManager.available && !demoModeField.checked
-                text: qsTr("Detect NFC Actions")
-                description: nfcManager.available
-                             ? qsTr("Lay an openHAB tag on the phone to send its command. Works while the app is running, also from the cover.")
-                             : qsTr("This device has no NFC reader.")
-            }
+                TextSwitch {
+                    id: nfcEnabledField
+                    checked: settings.nfcEnabled && !demoModeField.checked
+                    // Greyed out without a reader and in demo mode.
+                    enabled: nfcManager.available && !demoModeField.checked
+                    text: qsTr("Detect NFC Actions")
+                    description: nfcManager.available
+                                 ? qsTr("Lay an openHAB tag on the phone to send its command. Works while the app is running, also from the cover.")
+                                 : qsTr("This device has no NFC reader.")
+                }
 
-            Label {
-                visible: nfcEnabledField.enabled && nfcEnabledField.checked
-                         && !nfcManager.systemEnabled
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.errorColor
-                wrapMode: Text.Wrap
-                // We only point at the system setting rather than flipping it
-                // ourselves -- decided in O-7.
-                text: qsTr("NFC is currently switched off in the system settings.")
+                Label {
+                    visible: nfcEnabledField.enabled && nfcEnabledField.checked
+                             && !nfcManager.systemEnabled
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.errorColor
+                    wrapMode: Text.Wrap
+                    // We only point at the system setting rather than flipping it ourselves
+                    text: qsTr("NFC is currently switched off in the system settings.")
+                }
             }
 
             // ── Local Server ─────────────────────────────
-            SectionHeader {
-                text: qsTr("Local server")
+            SettingsSection {
+                title: qsTr("Local server")
+                sectionId: "local"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
+
+                TextField {
+                    id: baseUrlField
+                    width: parent.width
+                    label: qsTr("URL")
+                    placeholderText: qsTr("https://demo.openhab.org")
+                    text: settings.base_url
+                    inputMethodHints: Qt.ImhUrlCharactersOnly
+
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: usernameLocalField.focus = true
+                }
+
+                TextField {
+                    id: usernameLocalField
+                    width: parent.width
+                    label: qsTr("Username")
+                    description: qsTr("OPTIONAL: Server username – leave empty to send no credentials.")
+                    placeholderText: qsTr("Enter username")
+                    text: settings.username_local
+                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+
+                    EnterKey.enabled: true
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: passwordLocalField.focus = true
+                }
+
+                PasswordField {
+                    id: passwordLocalField
+                    width: parent.width
+                    label: qsTr("Password")
+                    description: qsTr("OPTIONAL: Server password – leave empty to send no credentials.")
+                    placeholderText: qsTr("Enter password")
+                    // Decode the base64-obfuscated value stored in settings
+                    text: settings.decodePassword(settings.password_local)
+
+                    // Last field of the section: the next one is folded away.
+                    EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                    EnterKey.onClicked: focus = false
+                }
             }
 
-            TextField {
-                id: baseUrlField
-                width: parent.width
-                label: qsTr("URL")
-                placeholderText: qsTr("https://demo.openhab.org")
-                text: settings.base_url
-                inputMethodHints: Qt.ImhUrlCharactersOnly
+            // ── Remote Server (openHAB Cloud) ────────────
+            SettingsSection {
+                title: qsTr("Remote server (openHAB Cloud)")
+                sectionId: "remote"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: usernameLocalField.focus = true
+                TextSwitch {
+                    id: remoteEnabledField
+                    checked: settings.remote_enabled && !demoModeField.checked
+                    // Demo mode is local-only.
+                    enabled: !demoModeField.checked
+                    text: qsTr("Use remote server")
+                    description: qsTr("Access openHAB from outside your home network, e.g. via myopenhab.org. The local server is still used whenever it is reachable.")
+                }
+
+                TextField {
+                    id: remoteUrlField
+                    visible: remoteEnabledField.checked
+                    width: parent.width
+                    label: qsTr("URL")
+                    placeholderText: "https://myopenhab.org"
+                    text: settings.remote_url
+                    inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: usernameRemoteField.focus = true
+                }
+
+                TextField {
+                    id: usernameRemoteField
+                    visible: remoteEnabledField.checked
+                    width: parent.width
+                    label: qsTr("Username")
+                    description: qsTr("E-mail address of your openHAB Cloud account.")
+                    placeholderText: qsTr("Enter username")
+                    text: settings.username_remote
+                    inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhEmailCharactersOnly
+
+                    EnterKey.enabled: true
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: passwordRemoteField.focus = true
+                }
+
+                PasswordField {
+                    id: passwordRemoteField
+                    visible: remoteEnabledField.checked
+                    width: parent.width
+                    label: qsTr("Password")
+                    placeholderText: qsTr("Enter password")
+                    text: settings.decodePassword(settings.password_remote)
+
+                    EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                    EnterKey.onClicked: focus = false
+                }
             }
 
-            TextField {
-                id: usernameLocalField
-                width: parent.width
-                label: qsTr("Username")
-                description: qsTr("OPTIONAL: Server username – leave empty to send no credentials.")
-                placeholderText: qsTr("Enter username")
-                text: settings.username_local
-                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+            // ── Notifications (openHAB Cloud) ────────────
+            SettingsSection {
+                title: qsTr("Notifications")
+                sectionId: "notifications"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-                EnterKey.enabled: true
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: passwordLocalField.focus = true
+                // One entry per source; a new source (e.g. an openHAB add-on)
+                // is one more MenuItem plus its entry in notificationSources.
+                ComboBox {
+                    id: notificationSourceField
+                    width: parent.width
+                    label: qsTr("Source")
+                    // Only source so far is the cloud of the remote server.
+                    enabled: remoteEnabledField.checked && !demoModeField.checked
+                    currentIndex: {
+                        var i = settingspage.notificationSources.indexOf(settings.notificationSource())
+                        // The cloud comes through the remote server.
+                        if (i === 1 && (!settings.remote_enabled || demoModeField.checked)) i = 0
+                        return i < 0 ? 0 : i
+                    }
+                    description: settingspage.notificationSourceDescription(
+                                     settingspage.notificationSources[currentIndex])
+
+                    menu: ContextMenu {
+                        MenuItem { text: qsTr("Off") }
+                        MenuItem { text: qsTr("openHAB Cloud") }
+                    }
+                }
+
+                Label {
+                    // Status of the saved setting, not of the selection above.
+                    visible: notificationSourceField.currentIndex === 1
+                             && remoteEnabledField.checked && !demoModeField.checked
+                             && settings.notificationSource() === "cloud"
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: cloudNotifications.state === "active" ? Theme.secondaryHighlightColor
+                                                                  : Theme.errorColor
+                    wrapMode: Text.Wrap
+                    text: settingspage.notificationStatusText()
+                }
             }
-
-            PasswordField {
-                id: passwordLocalField
-                width: parent.width
-                label: qsTr("Password")
-                description: qsTr("OPTIONAL: Server password – leave empty to send no credentials.")
-                placeholderText: qsTr("Enter password")
-                // Decode the base64-obfuscated value stored in settings
-                text: settings.decodePassword(settings.password_local)
-
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverAction1Field.focus = true
-            }
-
-            // ── Cloud Service ────────────────────────────
-            //SectionHeader {
-            //    text: qsTr("Remote server")
-            //}
-
-            //TextSwitch {
-            //    id: openhabCloudServiceField
-            //    checked: settings.openhab_cloud_service
-            //    text: qsTr("openHAB Cloud Service")
-            //    description: qsTr("If selected, Notifications from openHAB Cloud Service can be received.")
-            //}
 
             // ── Cover Actions ────────────────────────────
-            SectionHeader {
-                text: qsTr("Cover actions")
-            }
+            SettingsSection {
+                title: qsTr("Cover actions")
+                sectionId: "cover"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.secondaryHighlightColor
-                wrapMode: Text.Wrap
-                text: qsTr("Configure Item-IDs and commands for the app cover quick actions. Leave empty to hide an action.")
-            }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryHighlightColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("Configure Item-IDs and commands for the app cover quick actions. Leave empty to hide an action.")
+                }
 
-            // Left cover action
-            SectionHeader {
-                text: qsTr("Left button")
-                font.pixelSize: Theme.fontSizeSmall
-            }
+                // Left cover action
+                SectionHeader {
+                    text: qsTr("Left button")
+                    font.pixelSize: Theme.fontSizeSmall
+                }
 
-            TextField {
-                id: coverAction1Field
-                width: parent.width
-                label: qsTr("Item-ID")
-                placeholderText: qsTr("e.g. item_id1")
-                text: settings.coverAction1
+                TextField {
+                    id: coverAction1Field
+                    width: parent.width
+                    label: qsTr("Item-ID")
+                    placeholderText: qsTr("e.g. item_id1")
+                    text: settings.coverAction1
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverAction1CommandField.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverAction1CommandField.focus = true
+                }
 
-            TextField {
-                id: coverAction1CommandField
-                width: parent.width
-                label: qsTr("Command")
-                placeholderText: qsTr("e.g. ON, OFF, TOGGLE")
-                text: settings.coverAction1_command
+                TextField {
+                    id: coverAction1CommandField
+                    width: parent.width
+                    label: qsTr("Command")
+                    placeholderText: qsTr("e.g. ON, OFF, TOGGLE")
+                    text: settings.coverAction1_command
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverAction2Field.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverAction2Field.focus = true
+                }
 
-            CoverActionIconComboBox {
-                id: coverAction1IconField
-                width: parent.width
-                options: settingspage.coverActionIconOptions()
-                iconName: settings.coverAction1_icon
-            }
+                CoverActionIconComboBox {
+                    id: coverAction1IconField
+                    width: parent.width
+                    options: settingspage.coverActionIconOptions()
+                    iconName: settings.coverAction1_icon
+                }
 
-            // Right cover action
-            SectionHeader {
-                text: qsTr("Right button")
-                font.pixelSize: Theme.fontSizeSmall
-            }
+                // Right cover action
+                SectionHeader {
+                    text: qsTr("Right button")
+                    font.pixelSize: Theme.fontSizeSmall
+                }
 
-            TextField {
-                id: coverAction2Field
-                width: parent.width
-                label: qsTr("Item-ID")
-                placeholderText: qsTr("e.g. item_id1")
-                text: settings.coverAction2
+                TextField {
+                    id: coverAction2Field
+                    width: parent.width
+                    label: qsTr("Item-ID")
+                    placeholderText: qsTr("e.g. item_id1")
+                    text: settings.coverAction2
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverAction2CommandField.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverAction2CommandField.focus = true
+                }
 
-            TextField {
-                id: coverAction2CommandField
-                width: parent.width
-                label: qsTr("Command")
-                placeholderText: qsTr("e.g. ON, OFF, TOGGLE")
-                text: settings.coverAction2_command
+                TextField {
+                    id: coverAction2CommandField
+                    width: parent.width
+                    label: qsTr("Command")
+                    placeholderText: qsTr("e.g. ON, OFF, TOGGLE")
+                    text: settings.coverAction2_command
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverItem1Field.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverItem1Field.focus = true
+                }
 
-            CoverActionIconComboBox {
-                id: coverAction2IconField
-                width: parent.width
-                options: settingspage.coverActionIconOptions()
-                iconName: settings.coverAction2_icon
-            }
+                CoverActionIconComboBox {
+                    id: coverAction2IconField
+                    width: parent.width
+                    options: settingspage.coverActionIconOptions()
+                    iconName: settings.coverAction2_icon
+                }
 
-            // cover Item - displays one or two items with current state in cover
-            SectionHeader {
-                text: qsTr("Cover Items")
-                font.pixelSize: Theme.fontSizeSmall
-            }
+                // cover Item - displays one or two items with current state in cover
+                SectionHeader {
+                    text: qsTr("Cover Items")
+                    font.pixelSize: Theme.fontSizeSmall
+                }
 
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.secondaryHighlightColor
-                wrapMode: Text.Wrap
-                text: qsTr("Configure Item-IDs for app cover display. Leave empty to do not display item states.")
-            }
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * Theme.horizontalPageMargin
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryHighlightColor
+                    wrapMode: Text.Wrap
+                    text: qsTr("Configure Item-IDs for app cover display. Leave empty to do not display item states.")
+                }
 
-            TextField {
-                id: coverItem1Field
-                width: parent.width
-                label: qsTr("Item-ID")
-                placeholderText: qsTr("e.g. item_id1")
-                text: settings.coverItem1
+                TextField {
+                    id: coverItem1Field
+                    width: parent.width
+                    label: qsTr("Item-ID")
+                    placeholderText: qsTr("e.g. item_id1")
+                    text: settings.coverItem1
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverItem2Field.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverItem2Field.focus = true
+                }
 
-            TextField {
-                id: coverItem2Field
-                width: parent.width
-                label: qsTr("Item-ID")
-                placeholderText: qsTr("e.g. item_id2")
-                text: settings.coverItem2
+                TextField {
+                    id: coverItem2Field
+                    width: parent.width
+                    label: qsTr("Item-ID")
+                    placeholderText: qsTr("e.g. item_id2")
+                    text: settings.coverItem2
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-next"
-                EnterKey.onClicked: coverItemRefreshTimeField.focus = true
-            }
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-next"
+                    EnterKey.onClicked: coverItemRefreshTimeField.focus = true
+                }
 
-            TextField {
-                id: coverItemRefreshTimeField
-                width: parent.width
-                label: qsTr("Cover item refresh time (milliseconds)")
-                text: settings.coverItemRefreshTime
-                inputMethodHints: Qt.ImhDigitsOnly
-                validator: IntValidator { bottom: 1000; top: 3600000 }
+                TextField {
+                    id: coverItemRefreshTimeField
+                    width: parent.width
+                    label: qsTr("Cover item refresh time (milliseconds)")
+                    text: settings.coverItemRefreshTime
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    validator: IntValidator { bottom: 1000; top: 3600000 }
 
-                EnterKey.enabled: text.length > 0
-                EnterKey.iconSource: "image://theme/icon-m-enter-close"
-                EnterKey.onClicked: focus = false
+                    EnterKey.enabled: text.length > 0
+                    EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                    EnterKey.onClicked: focus = false
+                }
             }
 
             // ── About ────────────────────────────────────
-            SectionHeader {
-                text: qsTr("About")
-            }
+            SettingsSection {
+                title: qsTr("About")
+                sectionId: "about"
+                currentSection: settingspage.openSection
+                onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-            ListItem {
-                contentHeight: Theme.itemSizeMedium
-                _backgroundColor: "transparent"
-                highlighted: false
+                ListItem {
+                    contentHeight: Theme.itemSizeMedium
+                    _backgroundColor: "transparent"
+                    highlighted: false
 
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("App Version")
+                    Label {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("App Version")
+                        color: Theme.primaryColor
+                    }
+                    Label {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.application.version !== "" ? Qt.application.version : "?.?.?"
+                        color: Theme.secondaryColor
+                    }
+                }
+
+                Separator {
+                    width: parent.width
                     color: Theme.primaryColor
+                    horizontalAlignment: Qt.AlignHCenter
                 }
-                Label {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Qt.application.version !== "" ? Qt.application.version : "?.?.?"
-                    color: Theme.secondaryColor
+
+                ListItem {
+                    contentHeight: Theme.itemSizeMedium
+
+                    onClicked: Qt.openUrlExternally("https://community.openhab.org/c/apps-services/sailfishos/82")
+
+                    Label {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Report a bug or request a feature")
+                        color: Theme.primaryColor
+                    }
+                    Image {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "image://theme/icon-m-right"
+                        width: Theme.iconSizeSmall
+                        height: Theme.iconSizeSmall
+                    }
                 }
-            }
 
-            Separator {
-                width: parent.width
-                color: Theme.primaryColor
-                horizontalAlignment: Qt.AlignHCenter
-            }
-
-            ListItem {
-                contentHeight: Theme.itemSizeMedium
-
-                onClicked: Qt.openUrlExternally("https://community.openhab.org/c/apps-services/sailfishos/82")
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Report a bug or request a feature")
+                Separator {
+                    width: parent.width
                     color: Theme.primaryColor
+                    horizontalAlignment: Qt.AlignHCenter
                 }
-                Image {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: "image://theme/icon-m-right"
-                    width: Theme.iconSizeSmall
-                    height: Theme.iconSizeSmall
+
+                ListItem {
+                    contentHeight: Theme.itemSizeMedium
+
+                    onClicked: Qt.openUrlExternally("https://crowdin.com/project/openhab-sailfishos")
+
+                    Label {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Add a translation")
+                        color: Theme.primaryColor
+                    }
+                    Image {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "image://theme/icon-m-right"
+                        width: Theme.iconSizeSmall
+                        height: Theme.iconSizeSmall
+                    }
                 }
-            }
 
-            Separator {
-                width: parent.width
-                color: Theme.primaryColor
-                horizontalAlignment: Qt.AlignHCenter
-            }
-
-            ListItem {
-                contentHeight: Theme.itemSizeMedium
-
-                onClicked: Qt.openUrlExternally("https://crowdin.com/project/openhab-sailfishos")
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Add a translation")
+                Separator {
+                    width: parent.width
                     color: Theme.primaryColor
+                    horizontalAlignment: Qt.AlignHCenter
                 }
-                Image {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: "image://theme/icon-m-right"
-                    width: Theme.iconSizeSmall
-                    height: Theme.iconSizeSmall
+
+                ListItem {
+                    contentHeight: Theme.itemSizeMedium
+
+                    onClicked: pageStack.push(Qt.resolvedUrl("LegalPage.qml"))
+
+                    Label {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Legal")
+                        color: Theme.primaryColor
+                    }
+                    Image {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "image://theme/icon-m-right"
+                        width: Theme.iconSizeSmall
+                        height: Theme.iconSizeSmall
+                    }
                 }
-            }
 
-            Separator {
-                width: parent.width
-                color: Theme.primaryColor
-                horizontalAlignment: Qt.AlignHCenter
-            }
-
-            ListItem {
-                contentHeight: Theme.itemSizeMedium
-
-                onClicked: pageStack.push(Qt.resolvedUrl("LegalPage.qml"))
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Legal")
+                Separator {
+                    width: parent.width
                     color: Theme.primaryColor
+                    horizontalAlignment: Qt.AlignHCenter
                 }
-                Image {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: "image://theme/icon-m-right"
-                    width: Theme.iconSizeSmall
-                    height: Theme.iconSizeSmall
-                }
-            }
 
-            Separator {
-                width: parent.width
-                color: Theme.primaryColor
-                horizontalAlignment: Qt.AlignHCenter
-            }
+                ListItem {
+                    contentHeight: Theme.itemSizeMedium
 
-            ListItem {
-                contentHeight: Theme.itemSizeMedium
+                    onClicked: Qt.openUrlExternally("https://www.openhabfoundation.org/privacy.html")
 
-                onClicked: Qt.openUrlExternally("https://www.openhabfoundation.org/privacy.html")
-
-                Label {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Privacy Policy")
-                    color: Theme.primaryColor
-                }
-                Image {
-                    anchors.right: parent.right
-                    anchors.rightMargin: Theme.horizontalPageMargin
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: "image://theme/icon-m-right"
-                    width: Theme.iconSizeSmall
-                    height: Theme.iconSizeSmall
+                    Label {
+                        anchors.left: parent.left
+                        anchors.leftMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Privacy Policy")
+                        color: Theme.primaryColor
+                    }
+                    Image {
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: "image://theme/icon-m-right"
+                        width: Theme.iconSizeSmall
+                        height: Theme.iconSizeSmall
+                    }
                 }
             }
 
@@ -464,7 +695,15 @@ Dialog {
             // so listening is forced off there.
             settings.nfcEnabled = nfcEnabledField.checked && !settings.demoMode
 
-            //settings.openhab_cloud_service = openhabCloudServiceField.checked
+            settings.remote_enabled = remoteEnabledField.checked && !settings.demoMode
+            var remoteUrl = settings.normalizeUrl(remoteUrlField.text.trim())
+            settings.remote_url = remoteUrl !== "" ? remoteUrl : "https://myopenhab.org"
+            settings.username_remote = usernameRemoteField.text.trim()
+            settings.password_remote = settings.encodePassword(passwordRemoteField.text)
+            var source = notificationSources[notificationSourceField.currentIndex]
+            if (source === "cloud" && !settings.remote_enabled) source = "off"
+            settings.notification_source = source
+            settings.openhab_cloud_service = source === "cloud"
             settings.coverAction1 = coverAction1Field.text
             settings.coverAction1_command = coverAction1CommandField.text
             settings.coverAction1_icon = coverAction1IconField.selectedIconName
