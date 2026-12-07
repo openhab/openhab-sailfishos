@@ -1,18 +1,7 @@
-# Rename this file as harbour-openhab.changes to include changelog
-# entries in your RPM file.
-#
-# Add new changelog entries following the format below.
-# Add newest entries to the top of the list.
-# Separate entries from eachother with a blank line.
-#
-# Alternatively, if your changelog is automatically generated (e.g. with
-# the git-change-log command provided with Sailfish OS SDK), create a
-# openHAB.changes.run script to let mb2 run the required commands for you.
+* Mon Dec 07 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.5-2
+- FIX: Changelog format for the OBS build (complete changelog in the package)
 
-# * date Author's Name <author's email> version-release
-# - Summary of changes
-
-* Wed Nov 25 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.5-1
+* Wed Nov 25 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.5-1
 - ADDED: Remote access via openHAB Cloud
 - ADDED: Connection test and display of the active connection (local/remote) in settings and navigation.
 - FIX: Faster reconnect after network changes, also back to the local server
@@ -30,7 +19,7 @@
 - ADDED: Cover actions can use Next and Previous icons
 - ADDED: Notification when a cover item cannot be loaded (once, not on every refresh)
 
-* Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.4-1
+* Wed Oct 07 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.4-1
 - ADDED: NFC Tag support (write and read NFC tags to trigger openHAB actions)
 - CHANGED: Redesign of Coverpage provided by @ZeiP
 - FIX: Nested sitemaps work correctly provided by @ZeiP
@@ -40,12 +29,12 @@
 - ADDED: Centralized OpenHabApi service to handle API calls centrally.
 - FIX: Added missing runtime Requires: sailfish-components-webview-qt5-popups, sailfish-components-webview-qt5-pickers to the RPM spec file (Main UI could not be loaded without them, eg. in the emulator).
 
-* Thu May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-2
+* Thu May 28 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.3-2
 - CHANGED: translations migrated to crowdin.com
 - FIX: Added trigger when settings are changed, to update coverpage item states immediately.
 - ADDED: Translation remark in settings page.
 
-* Sun May 17 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.3-1
+* Sun May 17 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.3-1
 - New supported sitemap widgets: Colorpicker, Setpoint, Image, Mapview, Input, Webview, Video, Colortemperaturepicker, Buttongrid, Chart.
 - ADDED: Local authentication - if enabled on openHAB server.
 - ADDED: PullDown menu to refresh sitemap manually.
@@ -55,19 +44,19 @@
 - CHANGED: Privacy policy links to the page as external link and not as subpage with webview.
 - ADDED: Translation for swedish language provided by @eson57.
 
-* Tue Mar 31 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.2-1
+* Tue Mar 31 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.2-1
 - FIX: Scrolling in MainUI was not possible due to silica ScrollDown Menu.
 - REMOVED: Scroll Down Menu for MainUI, Sitemaps and Settings.
 - ADDED: Toolbar for MainUI, Sitemaps and Settings via new SitemapSelectionPage.
 - FIX: Missing Library libQt5Core.so.5 at installation.
 
-* Sat Mar 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.1-4
+* Sat Mar 28 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.1-4
 - FIX: Added filter to filter out not needed dependencies from the RPM spec file, which caused deploy errors on some platforms.
 
-* Sat Mar 28 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.1-3
+* Sat Mar 28 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.1-3
 - FIX: Added missing runtime Requires: qt5-qtdeclarative, nemo-qml-plugin-configuration-qt5, sailfish-components-webview-qt5 to the RPM spec file.
 
-* Sat Mar 21 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.1-2
+* Sat Mar 21 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.1-2
 - correction of LICENSE reference.
 - FIX: SSE Manager duplicate type names.
 - training model at beginning removed, because not needed.
@@ -77,7 +66,7 @@
 - ssemanager.cpp onFinished() will be cleaned up now.
 - ssemanager.cpp connectToOpenHAB() will be set to ready, when events are coming in and not before.
 
-* Tue Mar 17 2026 Dominik Heidinger <dominikh@atomicmail.io> 0.1-1
+* Tue Mar 17 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.1-1
 - initial creation of the openHAB client app
 - added widgets/element types: Frame, Text, Group, Switch, Switches with Button-Mappings, Selections, Slider, Rollershutter
 - added customizable CoverActions via settings
