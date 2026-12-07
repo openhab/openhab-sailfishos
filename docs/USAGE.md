@@ -46,6 +46,8 @@ The app follows the basic principles of the other openHAB UIs, like Basic UI, an
 <img src="images/settings-1.png" alt="Settings" width="200">
 </p>
 
+The settings are grouped in sections. Tap a section header to expand or collapse it.
+
 ### Connection Settings
 
 #### Demo Mode
@@ -125,8 +127,7 @@ Allows you to set custom App-Cover-Quick-Actions for the cover widget when you v
 
 <div class="row">
   <img src="images/cover-with-coveractions.png" alt="Cover with coveractions" width="200">
-  <img src="images/settings-1.png" alt="Settings" width="200">
-  <img src="images/settings-2.png" alt="Settings" width="200">
+  <img src="images/settings-2.png" alt="Settings - cover actions and cover items" width="200">
 </div>
 
 - Left button - Item-ID: The [Name](https://www.openhab.org/docs/configuration/items.html#name) (Item-ID -- **not** the label) of the item you want to send a command to when the left button is pressed.
@@ -146,8 +147,7 @@ Allows you to set two items for app cover display. The state of these items will
 
 <div class="row">
   <img src="images/cover-with-coveractions.png" alt="Cover with coveractions" width="200">
-  <img src="images/settings-1.png" alt="Settings" width="200">
-  <img src="images/settings-2.png" alt="Settings" width="200">
+  <img src="images/settings-2.png" alt="Settings - cover actions and cover items" width="200">
 </div>
 
 - Item-ID: The [Name](https://www.openhab.org/docs/configuration/items.html#name) (Item-ID -- **not** the label) of the item you want display on the app cover.
@@ -199,6 +199,11 @@ The app loads the page again about one second after each command, so rules that 
 
 "Notifications" in the navigation lists the last 50 notifications, newest first - also offline.
 The number next to the entry shows how many are unread; opening the page marks them as read.
+
+<div class="row">
+  <img src="images/navigation-page.png" alt="Navigation with unread notifications" width="200">
+  <img src="images/notifications.png" alt="Notification history" width="200">
+</div>
 
 - Tap an entry: Opens its target (see [Notifications](#notifications)); without a target, the full text is shown.
 - Long press: "Show full text" and "Remove" (only on this device).
