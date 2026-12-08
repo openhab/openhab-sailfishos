@@ -36,7 +36,7 @@
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished">Avbryt</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Command: %1</source>
@@ -135,7 +135,7 @@
     </message>
     <message>
         <source>Username</source>
-        <translation type="unfinished">Användarnamn</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -154,7 +154,7 @@
     </message>
     <message>
         <source>Command</source>
-        <translation type="unfinished">Kommando</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -311,7 +311,7 @@
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished">Inställningar</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show less</source>
@@ -768,7 +768,7 @@
     </message>
     <message>
         <source>Navigation</source>
-        <translation type="unfinished">Navigering</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -852,7 +852,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Item &quot;%1&quot; does not exist on this server.</source>
+        <source>Item "%1" does not exist on this server.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

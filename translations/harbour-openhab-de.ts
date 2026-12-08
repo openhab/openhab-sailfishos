@@ -25,60 +25,60 @@
     </message>
     <message>
         <source>Send color</source>
-        <translation>Farbe senden</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>ConfirmCommandDialog</name>
     <message>
         <source>Send</source>
-        <translation>Senden</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation>abbrechen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Command: %1</source>
-        <translation>Kommando: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>CoverActionIconComboBox</name>
     <message>
         <source>Icon</source>
-        <translation>Icon</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>CoverPage</name>
     <message>
         <source>Network error</source>
-        <translation>Netzwerkfehler</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>HTTP %1</source>
-        <translation>HTTP %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Cover action failed</source>
-        <translation>Cover-Aktion fehlgeschlagen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not send command to %1 (%2).</source>
-        <translation>Kommando konnte nicht an %1 gesendet werden (%2).</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Cover item failed</source>
-        <translation>Cover-Item fehlgeschlagen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not load %1 (%2).</source>
-        <translation>Konnte %1 nicht laden (%2).</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Unexpected answer</source>
-        <translation>Unerwartete Antwort</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -123,222 +123,222 @@
     </message>
     <message>
         <source>Log in</source>
-        <translation>Einloggen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The server asks for a login (%1).</source>
-        <translation>Der Server fordert eine Anmeldung an (%1).</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The server asks for a login.</source>
-        <translation>Der Server fordert eine Anmeldung an.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Username</source>
-        <translation>Benutzername</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>NfcCommandPage</name>
     <message>
         <source>Choose command</source>
-        <translation>Kommando wählen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Or enter a value</source>
-        <translation>Oder einen Wert eingeben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enter a value</source>
-        <translation>Wert eingeben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Command</source>
-        <translation>Kommando</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>NfcPage</name>
     <message>
         <source>Open a sitemap first, or show all items from the pulley menu.</source>
-        <translation>Öffne zuerst eine Sitemap oder zeige über das Pulley-Menü alle Items an.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This sitemap has no items that accept commands.</source>
-        <translation>Diese Sitemap enthält keine Items, die Kommandos annehmen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not read the sitemap.</source>
-        <translation>Sitemap konnte nicht gelesen werden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show sitemap items</source>
-        <translation>Items der Sitemap anzeigen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show all items</source>
-        <translation>Alle Items anzeigen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Reload</source>
-        <translation>Neu laden</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write NFC Tag</source>
-        <translation>NFC-Tag beschreiben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>All items</source>
-        <translation>Alle Items</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sitemap %1</source>
-        <translation>Sitemap %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This device has no NFC reader.</source>
-        <translation>Dieses Gerät hat keinen NFC-Leser.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>NFC is switched off. Enable it in the system settings.</source>
-        <translation>NFC ist ausgeschaltet. Aktiviere es in den Systemeinstellungen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Search item</source>
-        <translation>Item suchen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No items</source>
-        <translation>Keine Items</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>NfcWritePage</name>
     <message>
         <source>No tag was detected. Please try again.</source>
-        <translation>Es wurde kein Tag erkannt. Bitte erneut versuchen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This tag type cannot be written.</source>
-        <translation>Dieser Tag-Typ kann nicht beschrieben werden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The tag could not be read. Hold it still against the phone.</source>
-        <translation>Der Tag konnte nicht gelesen werden. Halte ihn ruhig an das Telefon.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The tag is too small for this command.</source>
-        <translation>Der Tag-Speicher ist zu klein für dieses Kommando.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Writing failed. The tag may be write protected.</source>
-        <translation>Schreiben fehlgeschlagen. Der Tag ist möglicherweise schreibgeschützt.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The tag was removed too early. Its content may be incomplete.</source>
-        <translation>Der Tag wurde zu früh entfernt. Inhalt ist möglicherweise unvollständig.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Cancelled.</source>
-        <translation>Abgebrochen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Writing failed.</source>
-        <translation>Schreiben fehlgeschlagen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tag written.</source>
-        <translation>Tag beschrieben.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write NFC Tag</source>
-        <translation>NFC-Tag beschreiben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Hold the tag against the back of the phone.</source>
-        <translation>Halte den Tag an die Rückseite des Handys.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Done</source>
-        <translation>Fertig</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation>Erneut versuchen</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>NotificationsPage</name>
     <message>
         <source>Notifications</source>
-        <translation>Benachrichtigungen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clear history</source>
-        <translation>Verlauf löschen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clearing history</source>
-        <translation>Verlauf wird gelöscht</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Refresh</source>
-        <translation>Aktualisieren</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No notifications</source>
-        <translation>Keine Benachrichtigungen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Set up openHAB Cloud as notification source in the settings.</source>
-        <translation>Richte die openHAB Cloud in den Einstellungen als Benachrichtigungsquelle ein.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Messages of openHAB rules (sendNotification, sendBroadcastNotification) appear here.</source>
-        <translation>Nachrichten von openHAB-Regeln (sendNotification, sendBroadcastNotification) erscheinen hier.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remove</source>
-        <translation>Entfernen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Removing</source>
-        <translation>Wird entfernt</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>closed</source>
-        <translation>geschlossen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Settings</source>
-        <translation>Einstellungen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show less</source>
-        <translation>Weniger anzeigen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Show full text</source>
-        <translation>Ganzen Text anzeigen</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>Settings</name>
     <message>
         <source>Checking connection…</source>
-        <translation>Verbindung wird geprüft…</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No server reachable</source>
-        <translation>Kein Server erreichbar</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Connected via local server</source>
-        <translation>Verbunden über lokalen Server</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Connected via %1</source>
-        <translation>Verbunden über %1</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -477,187 +477,187 @@
     </message>
     <message>
         <source>NFC</source>
-        <translation>NFC</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Detect NFC Actions</source>
-        <translation>NFC-Aktionen erkennen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Lay an openHAB tag on the phone to send its command. Works while the app is running, also from the cover.</source>
-        <translation>Halte einen openHAB-Tag an das Telefon, um sein Kommando zu senden. Funktioniert, solange die App läuft, auch vom Cover aus.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This device has no NFC reader.</source>
-        <translation>Dieses Gerät hat keinen NFC-Leser.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>NFC is currently switched off in the system settings.</source>
-        <translation>NFC ist derzeit in den Systemeinstellungen ausgeschaltet.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Automatic</source>
-        <translation>Automatisch</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sync</source>
-        <translation>Synchronisieren</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Refresh</source>
-        <translation>Aktualisieren</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>On</source>
-        <translation>Ein</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Off</source>
-        <translation>Aus</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation>Stopp</translation>
-    </message>
-    <message>
-        <source>Previous</source>
-        <translation>Zurück</translation>
-    </message>
-    <message>
-        <source>Next</source>
-        <translation>Weiter</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Timer</source>
-        <translation>Timer</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Favorite</source>
-        <translation>Favorit</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Location</source>
-        <translation>Standort</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>New</source>
-        <translation>Neu</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>reachable</source>
-        <translation>erreichbar</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>reachable, but not an openHAB Cloud (notifications will not be available)</source>
-        <translation>erreichbar, aber keine openHAB Cloud (Benachrichtigungen sind nicht verfügbar)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>not reachable</source>
-        <translation>nicht erreichbar</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>login failed, check username and password</source>
-        <translation>Anmeldung fehlgeschlagen, Benutzername und Passwort prüfen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>openHAB Cloud reachable, but your openHAB server is not connected to it</source>
-        <translation>openHAB Cloud erreichbar, aber der openHAB-Server ist nicht mit ihr verbunden</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>answers, but is not an openHAB server</source>
-        <translation>antwortet, ist aber kein openHAB-Server</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>no URL entered</source>
-        <translation>keine URL eingegeben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>request failed</source>
-        <translation>Anfrage fehlgeschlagen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remote server (openHAB Cloud)</source>
-        <translation>Remote-Server (openHAB Cloud)</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Use remote server</source>
-        <translation>Remote-Server verwenden</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Access openHAB from outside your home network, e.g. via myopenhab.org. The local server is still used whenever it is reachable.</source>
-        <translation>Zugriff auf openHAB von außerhalb des Heimnetzes, z.B. über myopenhab.org. Der lokale Server wird weiterhin verwendet, sobald er erreichbar ist.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>E-mail address of your openHAB Cloud account.</source>
-        <translation>E-Mail-Adresse des openHAB-Cloud-Kontos.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Currently: %1</source>
-        <translation>Aktuell: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Test connection</source>
-        <translation>Verbindung testen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Local server: %1</source>
-        <translation>Lokaler Server: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Remote server: %1</source>
-        <translation>Remote-Server: %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Active, checks every %1 seconds.</source>
-        <translation>Aktiv, prüft alle %1 Sekunden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not reachable (%1), next try in %2 seconds.</source>
-        <translation>Nicht erreichbar (%1), nächster Versuch in %2 Sekunden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Login failed. Check user name and password of the remote server.</source>
-        <translation>Anmeldung fehlgeschlagen. Prüfe Benutzername und Passwort des Remote-Servers.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The remote server is not an openHAB Cloud, it has no notifications.</source>
-        <translation>Der Remote-Server ist keine openHAB Cloud und bietet keine Benachrichtigungen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Enter user name and password of the remote server.</source>
-        <translation>Gib Benutzername und Passwort des Remote-Servers ein.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Notifications</source>
-        <translation>Benachrichtigungen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Connection test</source>
-        <translation>Verbindungstest</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Shows messages of openHAB rules as notifications. Choose where they come from.</source>
-        <translation>Zeigt Nachrichten von openHAB-Regeln als Benachrichtigungen an. Wähle, woher sie kommen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Notifications from openHAB Cloud need the remote server above.</source>
-        <translation>Benachrichtigungen von openHAB Cloud benötigen den Remote-Server.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Source</source>
-        <translation>Quelle</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>openHAB Cloud</source>
-        <translation>openHAB Cloud</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.</source>
-        <translation>Zeigt Nachrichten von openHAB-Regeln (sendNotification, sendBroadcastNotification) an, solange die App läuft, auch vom Cover aus. Prüft alle %1 Sekunden, seltener bei niedrigem Akkustand.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Active, checks every %1 seconds (battery low or power saving).</source>
-        <translation>Aktiv, prüft alle %1 Sekunden (Akku schwach oder Energiesparmodus).</translation>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -724,51 +724,51 @@
     </message>
     <message>
         <source>Sitemap %1</source>
-        <translation>Sitemap %1</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write this Sitemap to NFC Tag</source>
-        <translation>Diese Sitemap auf NFC-Tag schreiben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Server not reachable.</source>
-        <translation>Server nicht erreichbar.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not authorized. Check username and password in the settings.</source>
-        <translation>Nicht autorisiert. Prüfe Benutzername und Passwort in den Einstellungen.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This sitemap page was not found on the server.</source>
-        <translation>Diese Sitemap-Seite wurde auf dem Server nicht gefunden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Server error %1.</source>
-        <translation>Serverfehler %1.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not load the sitemap (HTTP %1).</source>
-        <translation>Die Sitemap konnte nicht geladen werden (HTTP %1).</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Could not read the sitemap.</source>
-        <translation>Die Sitemap konnte nicht gelesen werden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This page is empty</source>
-        <translation>Diese Seite ist leer</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Pull down to refresh</source>
-        <translation>Zum Aktualisieren nach unten ziehen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write Command to NFC Tag</source>
-        <translation>Kommando auf NFC-Tag schreiben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Navigation</source>
-        <translation>Navigation</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -822,66 +822,66 @@
     </message>
     <message>
         <source>NFC</source>
-        <translation>NFC</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Write NFC Tag</source>
-        <translation>NFC-Tag beschreiben</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No NFC reader on this device</source>
-        <translation>Kein NFC-Leser auf diesem Gerät</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not available in demo mode</source>
-        <translation>Im Demo-Modus nicht verfügbar</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Notifications</source>
-        <translation>Benachrichtigungen</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>harbour-openhab</name>
     <message>
         <source>Command sent to openHAB</source>
-        <translation>Kommando an openHAB gesendet</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Command failed</source>
-        <translation>Kommando fehlgeschlagen</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Item &quot;%1&quot; does not exist on this server.</source>
-        <translation>Item &quot;%1&quot; existiert auf diesem Server nicht.</translation>
+        <source>Item "%1" does not exist on this server.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sitemap not opened</source>
-        <translation>Sitemap nicht geöffnet</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>This sitemap does not exist on this server.</source>
-        <translation>Diese Sitemap existiert auf diesem Server nicht.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Server not reachable.</source>
-        <translation>Server nicht erreichbar.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not authorized. Check user name and password.</source>
-        <translation>Nicht autorisiert. Prüfe Benutzername und Passwort.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Not found on this server.</source>
-        <translation>Auf diesem Server nicht gefunden.</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The server reported an error (%1).</source>
-        <translation>Der Server hat einen Fehler gemeldet (%1).</translation>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Request failed (%1).</source>
-        <translation>Anfrage fehlgeschlagen (%1).</translation>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>
