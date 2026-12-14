@@ -59,7 +59,10 @@ void NotificationPoller::setBatterySaving(bool saving)
 
 bool NotificationPoller::polling() const
 {
-    return m_state == QLatin1String("active") || m_state == QLatin1String("error");
+    // A missing add-on may be installed or started meanwhile: checked again
+    // on the next occasion (app start, foreground, "Refresh").
+    return m_state == QLatin1String("active") || m_state == QLatin1String("error")
+            || (m_addon && m_state == QLatin1String("noAddon"));
 }
 
 int NotificationPoller::backoffSec(int failures)
@@ -69,22 +72,52 @@ int NotificationPoller::backoffSec(int failures)
     return CloudConfig::kBackoffSec[index];
 }
 
+bool NotificationPoller::scheduled() const
+{
+    // The add-on is not polled: a few retries after an error, then it waits
+    // for the next occasion.
+    if (m_addon) {
+        return m_state == QLatin1String("error") && m_failures <= CloudConfig::kBackoffSteps;
+    }
+    return polling();
+}
+
 void NotificationPoller::configure(bool enabled, const QString &cloudUrl,
                                    const QString &user, const QString &password)
 {
     const QString url = normalized(cloudUrl);
-    if (enabled == m_enabled && url == m_url && user == m_user && password == m_password
+    apply(false, enabled, url, user, password, QString(),
+          NotificationStore::accountKey(url, user));
+}
+
+void NotificationPoller::configureUnifiedPush(bool enabled, const QString &serverUrl,
+                                              const QString &user, const QString &password,
+                                              const QString &token, const QString &accountUrl)
+{
+    // The add-on does not tell whose token it is: one history per server.
+    apply(true, enabled, normalized(serverUrl), user, password, token.trimmed(),
+          NotificationStore::accountKey(normalized(accountUrl) + QStringLiteral("/rest/unifiedpush"),
+                                        QStringLiteral("unifiedpush")));
+}
+
+void NotificationPoller::apply(bool addon, bool enabled, const QString &url,
+                               const QString &user, const QString &password,
+                               const QString &token, const QString &account)
+{
+    if (addon == m_addon && enabled == m_enabled && url == m_url && user == m_user
+            && password == m_password && token == m_token
             && m_state != QLatin1String("off")) {
         return;
     }
+    m_addon = addon;
     m_enabled = enabled;
     m_url = url;
     m_user = user;
     m_password = password;
+    m_token = token;
 
-    // Another cloud or user: its own history and starting point, so the old
-    // account's entries and timestamps never mix into the new one.
-    const QString account = NotificationStore::accountKey(m_url, m_user);
+    // Another source, cloud or user: its own history and starting point, so
+    // the old account's entries and timestamps never mix into the new one.
     if (account != m_store->account()) {
         m_store->setAccount(account);
         emit historyChanged();
@@ -107,12 +140,25 @@ void NotificationPoller::configure(bool enabled, const QString &cloudUrl,
         setState(QStringLiteral("off"));
         return;
     }
-    if (m_url.isEmpty() || m_user.isEmpty() || m_password.isEmpty()) {
+    if (m_addon && m_token.isEmpty()) {
+        setState(QStringLiteral("noToken"));
+        return;
+    }
+    if (m_addon && m_url.isEmpty()) {
+        // Waits for a reachable server (configure again with its address).
+        setState(QStringLiteral("noServer"));
+        return;
+    }
+    if (!m_addon && (m_url.isEmpty() || m_user.isEmpty() || m_password.isEmpty())) {
         setState(QStringLiteral("noRemote"));
         return;
     }
-    qDebug() << "[NotificationPoller] polling" << m_url << "every"
-             << CloudConfig::kPollIntervalSec << "s";
+    if (m_addon) {
+        qDebug() << "[NotificationPoller] catching up from UnifiedPush add-on at" << m_url;
+    } else {
+        qDebug() << "[NotificationPoller] polling" << m_url << "every"
+                 << CloudConfig::kPollIntervalSec << "s";
+    }
     setState(QStringLiteral("active"));
     pollNow();
 }
@@ -127,6 +173,7 @@ void NotificationPoller::pollNow()
     }
     m_fullRunning = m_fullWanted;
     m_fullWanted = false;
+    if (m_state == QLatin1String("noAddon")) m_cloudChecked = false;
     startStep(!m_cloudChecked ? CheckCloud : m_fullRunning ? FetchList : FetchNewest);
     emit busyChanged();
 }
@@ -140,17 +187,21 @@ void NotificationPoller::refresh()
 void NotificationPoller::startStep(Step step)
 {
     m_step = step;
+    const QString notifications = m_addon ? QStringLiteral("/rest/unifiedpush/notifications")
+                                          : QStringLiteral("/api/v1/notifications");
     QString path;
     switch (step) {
     case CheckCloud:
-        // 404 here: the remote server is plain openHAB, not a cloud.
-        path = QStringLiteral("/api/v1/settings/notifications");
+        // 404 here: the remote server is plain openHAB, not a cloud; or the
+        // add-on is not installed. The add-on's key needs no login.
+        path = m_addon ? QStringLiteral("/rest/unifiedpush/vapid")
+                       : QStringLiteral("/api/v1/settings/notifications");
         break;
     case FetchNewest:
-        path = QStringLiteral("/api/v1/notifications?limit=1");
+        path = notifications + QStringLiteral("?limit=1");
         break;
     case FetchList:
-        path = QStringLiteral("/api/v1/notifications?limit=%1")
+        path = notifications + QStringLiteral("?limit=%1")
                 .arg(m_fullRunning ? CloudConfig::kHistoryLimit : CloudConfig::kFetchLimit);
         break;
     case Idle:
@@ -162,8 +213,13 @@ void NotificationPoller::startStep(Step step)
     m_nam->setNetworkAccessible(QNetworkAccessManager::Accessible);
     QNetworkRequest request(QUrl(m_url + path));
     request.setRawHeader("Accept", "application/json");
-    request.setRawHeader("Authorization",
-                         "Basic " + (m_user + QLatin1Char(':') + m_password).toUtf8().toBase64());
+    if (!m_user.isEmpty() || !m_password.isEmpty()) {
+        request.setRawHeader("Authorization",
+                             "Basic " + (m_user + QLatin1Char(':') + m_password).toUtf8().toBase64());
+    }
+    // openHAB reads the API token from this header, also through the cloud,
+    // where Authorization carries the cloud login.
+    if (!m_token.isEmpty()) request.setRawHeader("X-OPENHAB-TOKEN", m_token.toUtf8());
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
                          QNetworkRequest::AlwaysNetwork);
     QNetworkReply *reply = m_nam->get(request);
@@ -193,7 +249,13 @@ void NotificationPoller::onReply(QNetworkReply *reply, Step step, int generation
         return;
     }
     if (step == CheckCloud && status == 404) {
-        stop(QStringLiteral("notCloud"));
+        stop(m_addon ? QStringLiteral("noAddon") : QStringLiteral("notCloud"));
+        return;
+    }
+    if (m_addon && status == 404) {
+        // Add-on stopped or removed since the check.
+        m_cloudChecked = false;
+        stop(QStringLiteral("noAddon"));
         return;
     }
     if (status < 200 || status >= 300) {

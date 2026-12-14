@@ -51,6 +51,7 @@ public:
 
     QHash<QString, int> hits;
     QHash<QString, QByteArray> authByPath;
+    QHash<QString, QByteArray> tokenByPath;
 
 private slots:
     void onNewConnection()
@@ -80,6 +81,9 @@ private:
         for (const QByteArray &line : lines) {
             if (line.toLower().startsWith("authorization:")) {
                 authByPath.insert(path, line.mid(14).trimmed());
+            }
+            if (line.toLower().startsWith("x-openhab-token:")) {
+                tokenByPath.insert(path, line.mid(16).trimmed());
             }
         }
         hits[path] += 1;
@@ -137,6 +141,9 @@ static QList<CloudMessage> parse(const QByteArray &body)
 static const char *kLimit1 = "/api/v1/notifications?limit=1";
 static const char *kLimitAll = "/api/v1/notifications?limit=20";
 static const char *kSettings = "/api/v1/settings/notifications";
+static const char *kVapid = "/rest/unifiedpush/vapid";
+static const char *kAddonLimit1 = "/rest/unifiedpush/notifications?limit=1";
+static const char *kAddonLimitAll = "/rest/unifiedpush/notifications?limit=20";
 
 class tst_CloudNotifications : public QObject
 {
@@ -187,6 +194,8 @@ private slots:
     void poller_sendsCredentials();
     void poller_refreshFetchesHistory();
     void poller_accountChangeSwitchesHistory();
+    void addon_catchesUpWithToken();
+    void addon_states();
 
 private:
     bool m_networkUsable = false;
@@ -883,4 +892,110 @@ void tst_CloudNotifications::poller_accountChangeSwitchesHistory()
 }
 
 QTEST_MAIN(tst_CloudNotifications)
+void tst_CloudNotifications::addon_catchesUpWithToken()
+{
+    REQUIRE_NETWORK();
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    MockHttpServer server;
+    server.on(kVapid, 200, "{\"publicKey\":\"x\"}");
+    server.on(kAddonLimit1, 200, array({ entry("a", "2026-12-14T10:01:00.000Z", "old") }));
+    server.on(kAddonLimitAll, 200, array({ entry("a", "2026-12-14T10:01:00.000Z", "old") }));
+
+    NotificationPoller poller(&store);
+    QSignalSpy received(&poller, &NotificationPoller::notificationsReceived);
+    QSignalSpy finished(&poller, &NotificationPoller::pollFinished);
+    poller.configureUnifiedPush(true, server.url(), "", "", "oh.token", "http://192.168.1.2:8080");
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("active"));
+    QCOMPARE(poller.source(), QString("unifiedpush"));
+    // Catching up only, no timer.
+    QVERIFY(poller.polling());
+    QVERIFY(!poller.scheduled());
+    QCOMPARE(server.tokenByPath.value(kAddonLimit1), QByteArray("oh.token"));
+    QVERIFY(!server.authByPath.contains(kAddonLimit1));
+    QVERIFY(store.isNewest("a"));
+
+    server.on(kAddonLimit1, 200, array({ entry("b", "2026-12-14T10:02:00.000Z", "new") }));
+    server.on(kAddonLimitAll, 200, array({
+        entry("b", "2026-12-14T10:02:00.000Z", "new"),
+        entry("a", "2026-12-14T10:01:00.000Z", "old") }));
+    poller.pollNow();
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(received.count(), 1);
+    QCOMPARE(received.first().first().toList().size(), 1);
+
+    // Through the cloud: Basic auth with the cloud login plus the token. The
+    // history stays the same, it belongs to the local server address.
+    const QString account = store.account();
+    poller.configureUnifiedPush(true, server.url() + "/", "u@x", "p", "oh.token",
+                                "http://192.168.1.2:8080/");
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(store.account(), account);
+    QVERIFY(server.authByPath.value(kAddonLimit1).startsWith("Basic "));
+    QCOMPARE(server.tokenByPath.value(kAddonLimit1), QByteArray("oh.token"));
+
+    // Retries after an error run on the timer.
+    server.on(kAddonLimit1, 502);
+    poller.pollNow();
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("error"));
+    QVERIFY(poller.scheduled());
+}
+
+void tst_CloudNotifications::addon_states()
+{
+    REQUIRE_NETWORK();
+    QTemporaryDir dir;
+    NotificationStore store(dir.path());
+    NotificationPoller poller(&store);
+    poller.configureUnifiedPush(true, "http://192.168.1.2:8080", "", "", "", "http://192.168.1.2:8080");
+    QCOMPARE(poller.state(), QString("noToken"));
+    poller.configureUnifiedPush(true, "", "", "", "t", "http://192.168.1.2:8080");
+    QCOMPARE(poller.state(), QString("noServer"));
+    QVERIFY(!poller.polling());
+
+    MockHttpServer server;     // openHAB without the add-on
+    QSignalSpy finished(&poller, &NotificationPoller::pollFinished);
+    poller.configureUnifiedPush(true, server.url(), "", "", "t", "http://192.168.1.2:8080");
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("noAddon"));
+    QVERIFY(!poller.scheduled());
+    QCOMPARE(server.hits.value(kAddonLimit1), 0);
+
+    // Installed meanwhile: the next occasion checks again.
+    server.on(kVapid, 200, "{}");
+    server.on(kAddonLimit1, 200, "[]");
+    poller.pollNow();
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("active"));
+
+    // Stopped while active: no retries on the timer.
+    server.on(kVapid, 404);
+    server.on(kAddonLimit1, 404);
+    poller.pollNow();
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("noAddon"));
+    QVERIFY(!poller.scheduled());
+
+    // Server errors: a few retries, then it waits for the next occasion.
+    server.on(kVapid, 200, "{}");
+    server.on(kAddonLimit1, 502);
+    for (int i = 1; i <= CloudConfig::kBackoffSteps; ++i) {
+        poller.pollNow();
+        QVERIFY(finished.wait(5000));
+        QCOMPARE(poller.state(), QString("error"));
+        QVERIFY(poller.scheduled());
+    }
+    poller.pollNow();
+    QVERIFY(finished.wait(5000));
+    QVERIFY(!poller.scheduled());
+    QVERIFY(poller.polling());
+
+    server.on(kAddonLimit1, 401);
+    poller.configureUnifiedPush(true, server.url(), "", "", "wrong", "http://192.168.1.2:8080");
+    QVERIFY(finished.wait(5000));
+    QCOMPARE(poller.state(), QString("unauthorized"));
+}
+
 #include "tst_cloudnotifications.moc"

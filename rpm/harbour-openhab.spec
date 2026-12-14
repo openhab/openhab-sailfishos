@@ -3,8 +3,8 @@
 Name:       harbour-openhab
 
 Summary:    openHAB client for Sailfish OS
-Version:    0.5
-Release:    2
+Version:    0.6
+Release:    1
 License:    EPL-2.0
 URL:        www.openhab.org
 Source0:    %{name}-%{version}.tar.bz2

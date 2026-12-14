@@ -28,20 +28,34 @@ Dialog {
     }
 
     // Order matches the entries of notificationSourceField.
-    readonly property var notificationSources: ["off", "cloud"]
+    readonly property var notificationSources: ["off", "cloud", "unifiedpush"]
 
     function notificationSourceDescription(source) {
-        if (!remoteEnabledField.checked)
-            return qsTr("Notifications from openHAB Cloud need the remote server above.")
         switch (source) {
         case "cloud":
+            if (!remoteEnabledField.checked)
+                return qsTr("Notifications from openHAB Cloud need the remote server above.")
             return qsTr("Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.").arg(cloudNotifications.pollIntervalSec)
+        case "unifiedpush":
+            return qsTr("Shows messages of openHAB rules (sendUnifiedPushNotification, sendBroadcastUnifiedPushNotification) from the openHAB add-on UnifiedPush, locally or through the remote server. Fetched when the app starts or comes to the foreground.")
         default:
             return qsTr("Shows messages of openHAB rules as notifications. Choose where they come from.")
         }
     }
 
     function notificationStatusText() {
+        if (cloudNotifications.source === "unifiedpush") {
+            switch (cloudNotifications.state) {
+            case "active":       return qsTr("Connected to the add-on.")
+            case "error":        return qsTr("Not reachable (%1), next try in %2 seconds.")
+                                        .arg(cloudNotifications.lastError).arg(cloudNotifications.intervalSec)
+            case "unauthorized": return qsTr("Login failed. Check the API token (and the login of the remote server when connected through it).")
+            case "noAddon":      return qsTr("The add-on UnifiedPush is not installed on the openHAB server.")
+            case "noToken":      return qsTr("Enter an API token.")
+            case "noServer":     return qsTr("No openHAB server reachable.")
+            default:             return ""
+            }
+        }
         switch (cloudNotifications.state) {
         case "active":       return cloudNotifications.batterySaving
                                     ? qsTr("Active, checks every %1 seconds (battery low or power saving).").arg(cloudNotifications.intervalSec)
@@ -340,18 +354,17 @@ Dialog {
                 currentSection: settingspage.openSection
                 onToggled: settingspage.openSection = expanded ? "" : sectionId
 
-                // One entry per source; a new source (e.g. an openHAB add-on)
-                // is one more MenuItem plus its entry in notificationSources.
+                // One entry per source; a new source is one more MenuItem
+                // plus its entry in notificationSources.
                 ComboBox {
                     id: notificationSourceField
                     width: parent.width
                     label: qsTr("Source")
-                    // Only source so far is the cloud of the remote server.
-                    enabled: remoteEnabledField.checked && !demoModeField.checked
+                    enabled: !demoModeField.checked
                     currentIndex: {
                         var i = settingspage.notificationSources.indexOf(settings.notificationSource())
                         // The cloud comes through the remote server.
-                        if (i === 1 && (!settings.remote_enabled || demoModeField.checked)) i = 0
+                        if ((i === 1 && !settings.remote_enabled) || demoModeField.checked) i = 0
                         return i < 0 ? 0 : i
                     }
                     description: settingspage.notificationSourceDescription(
@@ -359,15 +372,31 @@ Dialog {
 
                     menu: ContextMenu {
                         MenuItem { text: qsTr("Off") }
-                        MenuItem { text: qsTr("openHAB Cloud") }
+                        MenuItem { text: qsTr("openHAB Cloud Add-on") }
+                        MenuItem { text: qsTr("openHAB UnifiedPush Add-on") }
                     }
+                }
+
+                PasswordField {
+                    id: unifiedPushTokenField
+                    visible: notificationSourceField.currentIndex === 2
+                    width: parent.width
+                    label: qsTr("API token")
+                    description: qsTr("Create it in openHAB: profile (bottom left), API tokens.")
+                    placeholderText: qsTr("Enter API token")
+                    text: settings.decodePassword(settings.unifiedpush_token)
+
+                    EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                    EnterKey.onClicked: focus = false
                 }
 
                 Label {
                     // Status of the saved setting, not of the selection above.
-                    visible: notificationSourceField.currentIndex === 1
-                             && remoteEnabledField.checked && !demoModeField.checked
-                             && settings.notificationSource() === "cloud"
+                    visible: !demoModeField.checked
+                             && notificationSourceField.currentIndex > 0
+                             && settingspage.notificationSources[notificationSourceField.currentIndex]
+                                === settings.notificationSource()
+                             && (settings.notificationSource() !== "cloud" || remoteEnabledField.checked)
                     x: Theme.horizontalPageMargin
                     width: parent.width - 2 * Theme.horizontalPageMargin
                     font.pixelSize: Theme.fontSizeSmall
@@ -703,6 +732,7 @@ Dialog {
             var source = notificationSources[notificationSourceField.currentIndex]
             if (source === "cloud" && !settings.remote_enabled) source = "off"
             settings.notification_source = source
+            settings.unifiedpush_token = settings.encodePassword(unifiedPushTokenField.text.trim())
             settings.openhab_cloud_service = source === "cloud"
             settings.coverAction1 = coverAction1Field.text
             settings.coverAction1_command = coverAction1CommandField.text

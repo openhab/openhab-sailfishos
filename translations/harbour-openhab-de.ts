@@ -659,6 +659,46 @@
         <source>Active, checks every %1 seconds (battery low or power saving).</source>
         <translation>Aktiv, prüft alle %1 Sekunden (Akku schwach oder Energiesparmodus).</translation>
     </message>
+    <message>
+        <source>Shows messages of openHAB rules (sendUnifiedPushNotification, sendBroadcastUnifiedPushNotification) from the openHAB add-on UnifiedPush, locally or through the remote server. Fetched when the app starts or comes to the foreground.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected to the add-on.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Login failed. Check the API token (and the login of the remote server when connected through it).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The add-on UnifiedPush is not installed on the openHAB server.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter an API token.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No openHAB server reachable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB add-on UnifiedPush</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API token</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create it in openHAB: profile (bottom left), API tokens.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter API token</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SitemapPage</name>

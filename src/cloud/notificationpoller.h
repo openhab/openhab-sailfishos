@@ -10,8 +10,14 @@ class NotificationStore;
 class QNetworkReply;
 
 /**
- * Fetches notifications from the openHAB Cloud (GET /api/v1/notifications),
- * always from the cloud URL: the local server has no such endpoint.
+ * Fetches notifications from one of two sources:
+ *
+ * - the openHAB Cloud (GET /api/v1/notifications), always from the cloud URL:
+ *   the local server has no such endpoint. Polled every `intervalSec`.
+ * - the openHAB add-on UnifiedPush (GET /rest/unifiedpush/notifications) on
+ *   the connection in use, local or through the cloud, with an API token.
+ *   Only to catch up (app start, foreground, "Refresh"): the add-on is not
+ *   meant to be polled, the push itself comes through the background service.
  *
  * It does not keep time itself. Whoever drives it calls pollNow(): in the
  * app a Nemo.KeepAlive BackgroundJob every `intervalSec` (which also wakes
@@ -25,7 +31,8 @@ class QNetworkReply;
 class NotificationPoller : public QObject
 {
     Q_OBJECT
-    // "off" | "noRemote" | "active" | "error" | "unauthorized" | "notCloud"
+    // "off" | "noRemote" | "noToken" | "noServer" | "active" | "error"
+    // | "unauthorized" | "notCloud" | "noAddon"
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     // Short reason for "error", e.g. "HTTP 502" or the network error.
     Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
@@ -39,6 +46,11 @@ class NotificationPoller : public QObject
     Q_PROPERTY(int lowBatteryPercent READ lowBatteryPercent CONSTANT)
     // true while the poller wants to be called (active or retrying).
     Q_PROPERTY(bool polling READ polling NOTIFY stateChanged)
+    // true while the caller should call pollNow() every intervalSec: always
+    // for the cloud, for the add-on only for a few retries after an error.
+    Q_PROPERTY(bool scheduled READ scheduled NOTIFY stateChanged)
+    // "cloud" | "unifiedpush"
+    Q_PROPERTY(QString source READ source NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
 
 public:
@@ -49,6 +61,8 @@ public:
     int intervalSec() const;
     int pollIntervalSec() const;
     bool polling() const;
+    bool scheduled() const;
+    QString source() const { return m_addon ? QStringLiteral("unifiedpush") : QStringLiteral("cloud"); }
     bool busy() const { return m_step != Idle; }
     bool batterySaving() const { return m_batterySaving; }
     void setBatterySaving(bool saving);
@@ -61,6 +75,17 @@ public:
      */
     Q_INVOKABLE void configure(bool enabled, const QString &cloudUrl,
                                const QString &user, const QString &password);
+
+    /**
+     * Source UnifiedPush add-on. `serverUrl`, `user`, `password`: the
+     * connection in use (Basic auth: local login or cloud login through the
+     * proxy; empty if none). `token`: openHAB API token. `accountUrl`: the
+     * local server address; it names the history and stays the same when
+     * the connection switches between local and remote.
+     */
+    Q_INVOKABLE void configureUnifiedPush(bool enabled, const QString &serverUrl,
+                                          const QString &user, const QString &password,
+                                          const QString &token, const QString &accountUrl);
 
     /** One poll. Always answered with pollFinished(), unless one is running. */
     Q_INVOKABLE void pollNow();
@@ -93,6 +118,8 @@ private:
     void stop(const QString &state);
     void setState(const QString &state, const QString &error = QString());
     void finish();
+    void apply(bool addon, bool enabled, const QString &url, const QString &user,
+               const QString &password, const QString &token, const QString &account);
 
     NotificationStore *m_store;
     QNetworkAccessManager *m_nam;
@@ -101,6 +128,8 @@ private:
     QString m_url;
     QString m_user;
     QString m_password;
+    QString m_token;
+    bool m_addon = false;
 
     QString m_state = QStringLiteral("off");
     QString m_lastError;

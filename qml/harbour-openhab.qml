@@ -65,6 +65,18 @@ ApplicationWindow {
 
     /** Hands the stored settings to NotificationPoller (C++). */
     function syncNotifications() {
+        if (settings.notificationSource() === "unifiedpush") {
+            // The add-on runs on the openHAB server: the connection in use,
+            // local or through the cloud.
+            cloudNotifications.configureUnifiedPush(
+                !settings.demoMode,
+                connection.type === "none" ? "" : connection.baseUrl,
+                connection.username,
+                connection.password,
+                settings.decodePassword(settings.unifiedpush_token),
+                settings.normalizeUrl(settings.base_url))
+            return
+        }
         cloudNotifications.configure(
             settings.notificationSource() === "cloud" && settings.remote_enabled
                 && !settings.demoMode,
@@ -128,6 +140,14 @@ ApplicationWindow {
         onUsername_remoteChanged: syncNotifications()
         onPassword_remoteChanged: syncNotifications()
         onDemoModeChanged: syncNotifications()
+        onUnifiedpush_tokenChanged: syncNotifications()
+        onBase_urlChanged: syncNotifications()
+    }
+
+    // The add-on source follows the connection (local / remote / none).
+    Connections {
+        target: connection
+        onActiveChanged: syncNotifications()
     }
 
     Connections {
@@ -214,7 +234,7 @@ ApplicationWindow {
     // long as the app runs (also as cover only).
     BackgroundJob {
         id: notificationJob
-        enabled: cloudNotifications.polling
+        enabled: cloudNotifications.scheduled
         frequency: BackgroundJob.Range
         // Seconds. The system may bundle the wakeup with others in this range.
         minimumWait: cloudNotifications.intervalSec

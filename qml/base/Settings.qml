@@ -71,10 +71,13 @@ ConfigurationGroup {
         return url
     }
 
-    // Where notifications come from: "off" or "cloud". Empty until saved
-    // once; then the old switch openhab_cloud_service still counts.
+    // Where notifications come from: "off", "cloud" or "unifiedpush" (the
+    // openHAB add-on). Empty until saved once; then the old switch
+    // openhab_cloud_service still counts.
     property string notification_source: ""
     property bool openhab_cloud_service: false
+    // openHAB API token for the UnifiedPush add-on, stored like the passwords.
+    property string unifiedpush_token: ""
 
     function notificationSource() {
         if (notification_source !== "") return notification_source
