@@ -640,10 +640,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>openHAB Cloud</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Shows messages of openHAB rules (sendNotification, sendBroadcastNotification) while the app is running, also from the cover. Checks every %1 seconds, less often when the battery is low.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -684,10 +680,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>openHAB add-on UnifiedPush</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>API token</source>
         <translation type="unfinished"></translation>
     </message>
@@ -697,6 +689,14 @@
     </message>
     <message>
         <source>Enter API token</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB Cloud Add-on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>openHAB UnifiedPush Add-on</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

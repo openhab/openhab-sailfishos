@@ -1,5 +1,6 @@
 * Mon Dec 14 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.6-1
 - ADDED: Notifications for add-on UnifiedPush (API token, fetched at app start and in the foreground)
+- ADDED: Background service receives UnifiedPush notifications through Foghorn
 
 * Mon Dec 07 2026 Dominik Heidinger <dominikh@atomicmail.io> - 0.5-2
 - FIX: Changelog format for the OBS build (complete changelog in the package)

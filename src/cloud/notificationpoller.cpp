@@ -173,7 +173,10 @@ void NotificationPoller::pollNow()
     }
     m_fullRunning = m_fullWanted;
     m_fullWanted = false;
-    if (m_state == QLatin1String("noAddon")) m_cloudChecked = false;
+    if (m_state == QLatin1String("noAddon")) {
+        qDebug() << "[NotificationPoller] checking again for the UnifiedPush add-on";
+        m_cloudChecked = false;
+    }
     startStep(!m_cloudChecked ? CheckCloud : m_fullRunning ? FetchList : FetchNewest);
     emit busyChanged();
 }
@@ -310,6 +313,7 @@ void NotificationPoller::succeed()
     const bool changed = m_failures > 0 || m_state != QLatin1String("active");
     m_failures = 0;
     if (changed) {
+        qDebug() << "[NotificationPoller] active again (was" << m_state << ")";
         m_store->setLastError(QString());
         setState(QStringLiteral("active"));
     }
