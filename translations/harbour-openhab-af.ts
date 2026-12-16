@@ -745,10 +745,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Not installed, get it from SailfishOS:Chum</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Add-on</source>
         <translation type="unfinished"></translation>
     </message>
@@ -758,6 +754,10 @@
     </message>
     <message>
         <source>The background service receives the notifications as push messages, also while the app is closed. It needs the UnifiedPush distributor Foghorn.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not installed, get it from Git-Repo or OpenRepos</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

@@ -745,10 +745,6 @@
         <translation>Unbekannt (braucht den Hintergrunddienst)</translation>
     </message>
     <message>
-        <source>Not installed, get it from SailfishOS:Chum</source>
-        <translation>Nicht installiert, über SailfishOS:Chum installieren</translation>
-    </message>
-    <message>
         <source>Add-on</source>
         <translation>Add-on</translation>
     </message>
@@ -759,6 +755,10 @@
     <message>
         <source>The background service receives the notifications as push messages, also while the app is closed. It needs the UnifiedPush distributor Foghorn.</source>
         <translation>Der Hintergrunddienst empfängt die Benachrichtigungen als Push-Nachrichten, auch wenn die App geschlossen ist. Er braucht den UnifiedPush-Distributor Foghorn.</translation>
+    </message>
+    <message>
+        <source>Not installed, get it from Git-Repo or OpenRepos</source>
+        <translation>Nicht installiert, aus dem Git-Repo oder von OpenRepos installieren</translation>
     </message>
 </context>
 <context>
