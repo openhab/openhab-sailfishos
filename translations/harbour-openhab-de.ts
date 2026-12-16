@@ -657,47 +657,108 @@
     </message>
     <message>
         <source>Shows messages of openHAB rules (sendUnifiedPushNotification, sendBroadcastUnifiedPushNotification) from the openHAB add-on UnifiedPush, locally or through the remote server. Fetched when the app starts or comes to the foreground.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Connected to the add-on.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Login failed. Check the API token (and the login of the remote server when connected through it).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The add-on UnifiedPush is not installed on the openHAB server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Enter an API token.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No openHAB server reachable.</source>
-        <translation type="unfinished"></translation>
+        <translation>Zeigt Nachrichten von openHAB-Regeln (sendUnifiedPushNotification, sendBroadcastUnifiedPushNotification) aus dem openHAB-Add-on UnifiedPush, lokal oder über den Remote-Server. Abgerufen beim Start der App und wenn sie in den Vordergrund kommt.</translation>
     </message>
     <message>
         <source>API token</source>
-        <translation type="unfinished"></translation>
+        <translation>API-Token</translation>
     </message>
     <message>
         <source>Create it in openHAB: profile (bottom left), API tokens.</source>
-        <translation type="unfinished"></translation>
+        <translation>In openHAB anlegen: Profil (unten links), API-Tokens.</translation>
     </message>
     <message>
         <source>Enter API token</source>
-        <translation type="unfinished"></translation>
+        <translation>API-Token eingeben</translation>
     </message>
     <message>
         <source>openHAB Cloud Add-on</source>
-        <translation type="unfinished"></translation>
+        <translation>openHAB Cloud Add-on</translation>
     </message>
     <message>
         <source>openHAB UnifiedPush Add-on</source>
-        <translation type="unfinished"></translation>
+        <translation>openHAB UnifiedPush Add-on</translation>
+    </message>
+    <message>
+        <source>Background service</source>
+        <translation>Hintergrunddienst</translation>
+    </message>
+    <message>
+        <source>Update background service</source>
+        <translation>Hintergrunddienst aktualisieren</translation>
+    </message>
+    <message>
+        <source>Install background service</source>
+        <translation>Hintergrunddienst installieren</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Verbunden</translation>
+    </message>
+    <message>
+        <source>Not reachable (%1), next try in %2 seconds</source>
+        <translation>Nicht erreichbar (%1), nächster Versuch in %2 Sekunden</translation>
+    </message>
+    <message>
+        <source>Login failed, check the API token (and the login of the remote server when connected through it)</source>
+        <translation>Anmeldung fehlgeschlagen, API-Token prüfen (und die Anmeldung des Remote-Servers, wenn darüber verbunden)</translation>
+    </message>
+    <message>
+        <source>Not installed on the openHAB server</source>
+        <translation>Auf dem openHAB-Server nicht installiert</translation>
+    </message>
+    <message>
+        <source>Enter an API token</source>
+        <translation>API-Token eingeben</translation>
+    </message>
+    <message>
+        <source>No openHAB server reachable</source>
+        <translation>Kein openHAB-Server erreichbar</translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation>Nicht installiert</translation>
+    </message>
+    <message>
+        <source>Not installed, get harbour-openhab-daemon from the GitHub release of this app</source>
+        <translation>Nicht installiert, harbour-openhab-daemon aus dem GitHub-Release dieser App installieren</translation>
+    </message>
+    <message>
+        <source>Update available (%1 → %2)</source>
+        <extracomment>%1 installed version, %2 version that comes with the app</extracomment>
+        <translation>Update verfügbar (%1 → %2)</translation>
+    </message>
+    <message>
+        <source>Installed, not running</source>
+        <translation>Installiert, läuft nicht</translation>
+    </message>
+    <message>
+        <source>Installed, error: %1</source>
+        <translation>Installiert, Fehler: %1</translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation>Installiert</translation>
+    </message>
+    <message>
+        <source>Unknown (needs the background service)</source>
+        <translation>Unbekannt (braucht den Hintergrunddienst)</translation>
+    </message>
+    <message>
+        <source>Not installed, get it from SailfishOS:Chum</source>
+        <translation>Nicht installiert, über SailfishOS:Chum installieren</translation>
+    </message>
+    <message>
+        <source>Add-on</source>
+        <translation>Add-on</translation>
+    </message>
+    <message>
+        <source>Foghorn</source>
+        <translation>Foghorn</translation>
+    </message>
+    <message>
+        <source>The background service receives the notifications as push messages, also while the app is closed. It needs the UnifiedPush distributor Foghorn.</source>
+        <translation>Der Hintergrunddienst empfängt die Benachrichtigungen als Push-Nachrichten, auch wenn die App geschlossen ist. Er braucht den UnifiedPush-Distributor Foghorn.</translation>
     </message>
 </context>
 <context>

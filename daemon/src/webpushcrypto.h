@@ -6,7 +6,8 @@
 
 /**
  * Receiving side of Web Push message encryption (RFC 8291, content coding
- * aes128gcm from RFC 8188), on top of OpenSSL's libcrypto.
+ * aes128gcm from RFC 8188), on top of OpenSSL's libcrypto (1.1 or 3, loaded
+ * at run time).
  *
  * The keys belong to this device: the public key and the auth secret are
  * handed to the openHAB add-on, which encrypts every push with them.
@@ -24,6 +25,9 @@ struct Keys
         return privateKey.size() == 32 && publicKey.size() == 65 && authSecret.size() == 16;
     }
 };
+
+/** libcrypto loaded; else `error` says why and every call below fails. */
+bool cryptoAvailable(QString *library = nullptr, QString *error = nullptr);
 
 /** New key pair and auth secret. Invalid Keys if OpenSSL fails. */
 Keys generateKeys();

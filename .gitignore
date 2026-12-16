@@ -28,9 +28,14 @@ tst_ssemanager
 
 # RPM output
 /RPMS/
+/daemon-rpm/
+/daemon/RPMS/
 
 /.claude/
 
-nfc-feature-requirements.md
+z_local/nfc-feature-requirements.md
 
 *__pycache__*
+
+# local files
+/z_local/

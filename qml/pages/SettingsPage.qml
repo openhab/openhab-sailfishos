@@ -46,13 +46,13 @@ Dialog {
     function notificationStatusText() {
         if (cloudNotifications.source === "unifiedpush") {
             switch (cloudNotifications.state) {
-            case "active":       return qsTr("Connected to the add-on.")
-            case "error":        return qsTr("Not reachable (%1), next try in %2 seconds.")
+            case "active":       return qsTr("Connected")
+            case "error":        return qsTr("Not reachable (%1), next try in %2 seconds")
                                         .arg(cloudNotifications.lastError).arg(cloudNotifications.intervalSec)
-            case "unauthorized": return qsTr("Login failed. Check the API token (and the login of the remote server when connected through it).")
-            case "noAddon":      return qsTr("The add-on UnifiedPush is not installed on the openHAB server.")
-            case "noToken":      return qsTr("Enter an API token.")
-            case "noServer":     return qsTr("No openHAB server reachable.")
+            case "unauthorized": return qsTr("Login failed, check the API token (and the login of the remote server when connected through it)")
+            case "noAddon":      return qsTr("Not installed on the openHAB server")
+            case "noToken":      return qsTr("Enter an API token")
+            case "noServer":     return qsTr("No openHAB server reachable")
             default:             return ""
             }
         }
@@ -67,6 +67,33 @@ Dialog {
         case "noRemote":     return qsTr("Enter user name and password of the remote server.")
         default:             return ""
         }
+    }
+
+    // Background service: installed or not, nothing about its connection.
+    function pushDaemonStatusText() {
+        if (!pushDaemon.installed)
+            return pushDaemon.bundled ? qsTr("Not installed")
+                                      : qsTr("Not installed, get harbour-openhab-daemon from the GitHub release of this app")
+        if (pushDaemon.updateAvailable)
+            //: %1 installed version, %2 version that comes with the app
+            return qsTr("Update available (%1 → %2)").arg(pushDaemon.version).arg(pushDaemon.bundledVersion)
+        if (pushDaemon.state === "notRunning")
+            return qsTr("Installed, not running")
+        if (pushDaemon.state === "error")
+            return qsTr("Installed, error: %1").arg(pushDaemon.detail)
+        return qsTr("Installed")
+    }
+
+    function pushDaemonOk() {
+        return pushDaemon.installed && !pushDaemon.updateAvailable
+                && pushDaemon.state !== "notRunning" && pushDaemon.state !== "error"
+    }
+
+    // The sandboxed app knows about Foghorn only from the background service.
+    function foghornStatusText() {
+        if (!pushDaemon.installed) return qsTr("Unknown (needs the background service)")
+        return pushDaemon.distributorInstalled ? qsTr("Installed")
+                                               : qsTr("Not installed, get it from Git-Repo or OpenRepos")
     }
 
     function coverActionIconOptions() {
@@ -390,20 +417,73 @@ Dialog {
                     EnterKey.onClicked: focus = false
                 }
 
-                Label {
-                    // Status of the saved setting, not of the selection above.
-                    visible: !demoModeField.checked
-                             && notificationSourceField.currentIndex > 0
-                             && settingspage.notificationSources[notificationSourceField.currentIndex]
-                                === settings.notificationSource()
-                             && (settings.notificationSource() !== "cloud" || remoteEnabledField.checked)
-                    x: Theme.horizontalPageMargin
-                    width: parent.width - 2 * Theme.horizontalPageMargin
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: cloudNotifications.state === "active" ? Theme.secondaryHighlightColor
-                                                                  : Theme.errorColor
-                    wrapMode: Text.Wrap
-                    text: settingspage.notificationStatusText()
+                // ── Status ──
+                Column {
+                    id: notificationStatusColumn
+                    visible: !demoModeField.checked && notificationSourceField.currentIndex > 0
+                    width: parent.width
+
+                    readonly property bool unifiedPush: notificationSourceField.currentIndex === 2
+
+                    // The background service reports through a file; read it while visible.
+                    Timer {
+                        interval: 2000
+                        repeat: true
+                        triggeredOnStart: true
+                        running: notificationStatusColumn.visible && notificationStatusColumn.unifiedPush
+                                 && settingspage.status === PageStatus.Active
+                        onTriggered: pushDaemon.refresh()
+                    }
+
+                    StatusRow {
+                        // Status of the saved setting, not of the selection above.
+                        visible: settingspage.notificationSources[notificationSourceField.currentIndex]
+                                 === settings.notificationSource()
+                                 && (settings.notificationSource() !== "cloud" || remoteEnabledField.checked)
+                        label: qsTr("Add-on")
+                        value: settingspage.notificationStatusText()
+                        ok: cloudNotifications.state === "active"
+                    }
+
+                    StatusRow {
+                        visible: notificationStatusColumn.unifiedPush
+                        label: qsTr("Background service")
+                        value: settingspage.pushDaemonStatusText()
+                        ok: settingspage.pushDaemonOk()
+                    }
+
+                    StatusRow {
+                        visible: notificationStatusColumn.unifiedPush
+                        label: qsTr("Foghorn")
+                        value: settingspage.foghornStatusText()
+                        ok: pushDaemon.installed && pushDaemon.distributorInstalled
+                    }
+
+                    Label {
+                        visible: notificationStatusColumn.unifiedPush && !pushDaemon.installed
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * Theme.horizontalPageMargin
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        color: Theme.secondaryColor
+                        wrapMode: Text.Wrap
+                        text: qsTr("The background service receives the notifications as push messages, also while the app is closed. It needs the UnifiedPush distributor Foghorn.")
+                    }
+
+                    Item { width: 1; height: Theme.paddingMedium; visible: installDaemonButton.visible }
+
+                    Button {
+                        id: installDaemonButton
+                        visible: notificationStatusColumn.unifiedPush && pushDaemon.bundled
+                                 && (!pushDaemon.installed || pushDaemon.updateAvailable)
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: pushDaemon.installed ? qsTr("Update background service")
+                                                   : qsTr("Install background service")
+                        onClicked: {
+                            var url = pushDaemon.stageInstaller()
+                            if (url !== "")
+                                Qt.openUrlExternally(url)
+                        }
+                    }
                 }
             }
 

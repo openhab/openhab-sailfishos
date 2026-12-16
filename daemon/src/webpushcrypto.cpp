@@ -4,22 +4,88 @@
 #include <openssl/ec.h>
 #include <openssl/ecdh.h>
 #include <openssl/evp.h>
-#include <openssl/hmac.h>
 #include <openssl/obj_mac.h>
 #include <openssl/rand.h>
 
+#include <QCryptographicHash>
+#include <QMessageAuthenticationCode>
+
+#include <dlfcn.h>
 #include <memory>
 
 namespace WebPush {
 
 namespace {
 
-// The EC_KEY functions are deprecated in OpenSSL 3 but still there, and the
-// only API that also exists in OpenSSL 1.1 (Sailfish OS 4).
-using KeyPtr = std::unique_ptr<EC_KEY, decltype(&EC_KEY_free)>;
-using PointPtr = std::unique_ptr<EC_POINT, decltype(&EC_POINT_free)>;
-using BigNumPtr = std::unique_ptr<BIGNUM, decltype(&BN_free)>;
-using CipherPtr = std::unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)>;
+// libcrypto is loaded at run time, not linked: Sailfish OS 4 has OpenSSL 1.1,
+// Sailfish OS 5 OpenSSL 3, and one package serves both. The headers only
+// give the signatures. The EC_KEY functions are deprecated in OpenSSL 3 but
+// still there, and the only API that also exists in OpenSSL 1.1.
+#define CRYPTO_FUNCTIONS(F) \
+    F(BN_bin2bn) F(BN_bn2binpad) F(BN_free) \
+    F(EC_KEY_free) F(EC_KEY_generate_key) F(EC_KEY_get0_group) \
+    F(EC_KEY_get0_private_key) F(EC_KEY_get0_public_key) F(EC_KEY_new_by_curve_name) \
+    F(EC_KEY_set_private_key) F(EC_KEY_set_public_key) \
+    F(EC_POINT_free) F(EC_POINT_mul) F(EC_POINT_new) F(EC_POINT_oct2point) \
+    F(EC_POINT_point2oct) F(ECDH_compute_key) \
+    F(EVP_CIPHER_CTX_ctrl) F(EVP_CIPHER_CTX_free) F(EVP_CIPHER_CTX_new) \
+    F(EVP_DecryptFinal_ex) F(EVP_DecryptInit_ex) F(EVP_DecryptUpdate) F(EVP_aes_128_gcm) \
+    F(RAND_bytes)
+
+struct Crypto
+{
+#define DECLARE(name) decltype(&::name) name = nullptr;
+    CRYPTO_FUNCTIONS(DECLARE)
+#undef DECLARE
+    QString library;
+    QString error;
+};
+
+Crypto load()
+{
+    Crypto c;
+    const char *names[] = { "libcrypto.so.3", "libcrypto.so.1.1" };
+    void *handle = nullptr;
+    // One already in the process (through Qt) first, so only one is used.
+    for (const char *name : names) {
+        if ((handle = dlopen(name, RTLD_NOW | RTLD_NOLOAD))) { c.library = name; break; }
+    }
+    for (const char *name : names) {
+        if (handle) break;
+        if ((handle = dlopen(name, RTLD_NOW))) c.library = name;
+    }
+    if (!handle) {
+        c.error = QStringLiteral("libcrypto not found");
+        return c;
+    }
+#define RESOLVE(name) \
+    c.name = reinterpret_cast<decltype(&::name)>(dlsym(handle, #name)); \
+    if (!c.name && c.error.isEmpty()) c.error = c.library + QStringLiteral(" lacks " #name);
+    CRYPTO_FUNCTIONS(RESOLVE)
+#undef RESOLVE
+    return c;
+}
+
+const Crypto &crypto()
+{
+    static const Crypto c = load();
+    return c;
+}
+
+bool ready()
+{
+    return crypto().error.isEmpty();
+}
+
+void freeKey(EC_KEY *key) { crypto().EC_KEY_free(key); }
+void freePoint(EC_POINT *point) { crypto().EC_POINT_free(point); }
+void freeBigNum(BIGNUM *number) { crypto().BN_free(number); }
+void freeCipher(EVP_CIPHER_CTX *ctx) { crypto().EVP_CIPHER_CTX_free(ctx); }
+
+using KeyPtr = std::unique_ptr<EC_KEY, void (*)(EC_KEY *)>;
+using PointPtr = std::unique_ptr<EC_POINT, void (*)(EC_POINT *)>;
+using BigNumPtr = std::unique_ptr<BIGNUM, void (*)(BIGNUM *)>;
+using CipherPtr = std::unique_ptr<EVP_CIPHER_CTX, void (*)(EVP_CIPHER_CTX *)>;
 
 const int kSaltSize = 16;
 const int kHeaderSize = kSaltSize + 4 + 1;  // salt, record size, key id length
@@ -34,7 +100,7 @@ const uchar *bytes(const QByteArray &data)
 QByteArray pointBytes(const EC_GROUP *group, const EC_POINT *point)
 {
     QByteArray out(kPublicKeySize, '\0');
-    const size_t size = EC_POINT_point2oct(group, point, POINT_CONVERSION_UNCOMPRESSED,
+    const size_t size = crypto().EC_POINT_point2oct(group, point, POINT_CONVERSION_UNCOMPRESSED,
                                            reinterpret_cast<uchar *>(out.data()),
                                            out.size(), nullptr);
     return size == size_t(kPublicKeySize) ? out : QByteArray();
@@ -42,36 +108,31 @@ QByteArray pointBytes(const EC_GROUP *group, const EC_POINT *point)
 
 KeyPtr keyFromPrivate(const QByteArray &privateKey)
 {
-    KeyPtr key(EC_KEY_new_by_curve_name(NID_X9_62_prime256v1), EC_KEY_free);
-    if (!key || privateKey.size() != 32) return KeyPtr(nullptr, EC_KEY_free);
-    const EC_GROUP *group = EC_KEY_get0_group(key.get());
-    BigNumPtr scalar(BN_bin2bn(bytes(privateKey), privateKey.size(), nullptr), BN_free);
-    PointPtr point(EC_POINT_new(group), EC_POINT_free);
+    const Crypto &c = crypto();
+    if (!ready() || privateKey.size() != 32) return KeyPtr(nullptr, freeKey);
+    KeyPtr key(c.EC_KEY_new_by_curve_name(NID_X9_62_prime256v1), freeKey);
+    if (!key) return key;
+    const EC_GROUP *group = c.EC_KEY_get0_group(key.get());
+    BigNumPtr scalar(c.BN_bin2bn(bytes(privateKey), privateKey.size(), nullptr), freeBigNum);
+    PointPtr point(c.EC_POINT_new(group), freePoint);
     if (!scalar || !point
-            || EC_POINT_mul(group, point.get(), scalar.get(), nullptr, nullptr, nullptr) != 1
-            || EC_KEY_set_private_key(key.get(), scalar.get()) != 1
-            || EC_KEY_set_public_key(key.get(), point.get()) != 1) {
-        return KeyPtr(nullptr, EC_KEY_free);
+            || c.EC_POINT_mul(group, point.get(), scalar.get(), nullptr, nullptr, nullptr) != 1
+            || c.EC_KEY_set_private_key(key.get(), scalar.get()) != 1
+            || c.EC_KEY_set_public_key(key.get(), point.get()) != 1) {
+        return KeyPtr(nullptr, freeKey);
     }
     return key;
 }
 
 QByteArray hmacSha256(const QByteArray &key, const QByteArray &data)
 {
-    QByteArray out(32, '\0');
-    unsigned int size = 0;
-    if (!HMAC(EVP_sha256(), key.constData(), key.size(), bytes(data), data.size(),
-              reinterpret_cast<uchar *>(out.data()), &size) || size != 32) {
-        return QByteArray();
-    }
-    return out;
+    return QMessageAuthenticationCode::hash(data, key, QCryptographicHash::Sha256);
 }
 
 // HKDF (RFC 5869) with output length up to 32 bytes: a single expand block.
 QByteArray hkdf(const QByteArray &salt, const QByteArray &ikm, const QByteArray &info, int length)
 {
     const QByteArray prk = hmacSha256(salt, ikm);
-    if (prk.isEmpty()) return QByteArray();
     return hmacSha256(prk, info + '\x01').left(length);
 }
 
@@ -83,20 +144,29 @@ QByteArray fail(QString *error, const QString &reason)
 
 } // namespace
 
+bool cryptoAvailable(QString *library, QString *error)
+{
+    if (library) *library = crypto().library;
+    if (error) *error = crypto().error;
+    return ready();
+}
+
 Keys generateKeys()
 {
     Keys keys;
-    KeyPtr key(EC_KEY_new_by_curve_name(NID_X9_62_prime256v1), EC_KEY_free);
-    if (!key || EC_KEY_generate_key(key.get()) != 1) return keys;
+    if (!ready()) return keys;
+    const Crypto &c = crypto();
+    KeyPtr key(c.EC_KEY_new_by_curve_name(NID_X9_62_prime256v1), freeKey);
+    if (!key || c.EC_KEY_generate_key(key.get()) != 1) return keys;
     QByteArray privateKey(32, '\0');
-    if (BN_bn2binpad(EC_KEY_get0_private_key(key.get()),
-                     reinterpret_cast<uchar *>(privateKey.data()), 32) != 32) {
+    if (c.BN_bn2binpad(c.EC_KEY_get0_private_key(key.get()),
+                       reinterpret_cast<uchar *>(privateKey.data()), 32) != 32) {
         return keys;
     }
     QByteArray auth(16, '\0');
-    if (RAND_bytes(reinterpret_cast<uchar *>(auth.data()), auth.size()) != 1) return keys;
+    if (c.RAND_bytes(reinterpret_cast<uchar *>(auth.data()), auth.size()) != 1) return keys;
     keys.privateKey = privateKey;
-    keys.publicKey = pointBytes(EC_KEY_get0_group(key.get()), EC_KEY_get0_public_key(key.get()));
+    keys.publicKey = pointBytes(c.EC_KEY_get0_group(key.get()), c.EC_KEY_get0_public_key(key.get()));
     keys.authSecret = auth;
     return keys;
 }
@@ -105,11 +175,13 @@ QByteArray publicKeyOf(const QByteArray &privateKey)
 {
     KeyPtr key = keyFromPrivate(privateKey);
     if (!key) return QByteArray();
-    return pointBytes(EC_KEY_get0_group(key.get()), EC_KEY_get0_public_key(key.get()));
+    const Crypto &c = crypto();
+    return pointBytes(c.EC_KEY_get0_group(key.get()), c.EC_KEY_get0_public_key(key.get()));
 }
 
 QByteArray decrypt(const QByteArray &body, const Keys &keys, QString *error)
 {
+    if (!ready()) return fail(error, crypto().error);
     if (!keys.isValid()) return fail(error, QStringLiteral("no keys"));
     if (body.size() < kHeaderSize) return fail(error, QStringLiteral("too short"));
 
@@ -130,14 +202,15 @@ QByteArray decrypt(const QByteArray &body, const Keys &keys, QString *error)
     // Shared secret with the sender's one-time key.
     KeyPtr key = keyFromPrivate(keys.privateKey);
     if (!key) return fail(error, QStringLiteral("invalid private key"));
-    const EC_GROUP *group = EC_KEY_get0_group(key.get());
-    PointPtr peer(EC_POINT_new(group), EC_POINT_free);
-    if (!peer || EC_POINT_oct2point(group, peer.get(), bytes(senderKey), senderKey.size(),
-                                    nullptr) != 1) {
+    const Crypto &c = crypto();
+    const EC_GROUP *group = c.EC_KEY_get0_group(key.get());
+    PointPtr peer(c.EC_POINT_new(group), freePoint);
+    if (!peer || c.EC_POINT_oct2point(group, peer.get(), bytes(senderKey), senderKey.size(),
+                                      nullptr) != 1) {
         return fail(error, QStringLiteral("invalid sender key"));
     }
     QByteArray shared(32, '\0');
-    if (ECDH_compute_key(shared.data(), shared.size(), peer.get(), key.get(), nullptr) != 32) {
+    if (c.ECDH_compute_key(shared.data(), shared.size(), peer.get(), key.get(), nullptr) != 32) {
         return fail(error, QStringLiteral("key agreement failed"));
     }
 
@@ -153,18 +226,18 @@ QByteArray decrypt(const QByteArray &body, const Keys &keys, QString *error)
     const QByteArray cipherText = record.left(record.size() - kTagSize);
     QByteArray tag = record.right(kTagSize);
     QByteArray plain(cipherText.size(), '\0');
-    CipherPtr ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
+    CipherPtr ctx(c.EVP_CIPHER_CTX_new(), freeCipher);
     int written = 0;
     int finalWritten = 0;
     if (!ctx
-            || EVP_DecryptInit_ex(ctx.get(), EVP_aes_128_gcm(), nullptr, nullptr, nullptr) != 1
-            || EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, nonce.size(), nullptr) != 1
-            || EVP_DecryptInit_ex(ctx.get(), nullptr, nullptr, bytes(cek), bytes(nonce)) != 1
-            || EVP_DecryptUpdate(ctx.get(), reinterpret_cast<uchar *>(plain.data()), &written,
-                                 bytes(cipherText), cipherText.size()) != 1
-            || EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_TAG, kTagSize, tag.data()) != 1
-            || EVP_DecryptFinal_ex(ctx.get(), reinterpret_cast<uchar *>(plain.data()) + written,
-                                   &finalWritten) != 1) {
+            || c.EVP_DecryptInit_ex(ctx.get(), c.EVP_aes_128_gcm(), nullptr, nullptr, nullptr) != 1
+            || c.EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, nonce.size(), nullptr) != 1
+            || c.EVP_DecryptInit_ex(ctx.get(), nullptr, nullptr, bytes(cek), bytes(nonce)) != 1
+            || c.EVP_DecryptUpdate(ctx.get(), reinterpret_cast<uchar *>(plain.data()), &written,
+                                   bytes(cipherText), cipherText.size()) != 1
+            || c.EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_TAG, kTagSize, tag.data()) != 1
+            || c.EVP_DecryptFinal_ex(ctx.get(), reinterpret_cast<uchar *>(plain.data()) + written,
+                                     &finalWritten) != 1) {
         // Wrong keys (e.g. new keys, old endpoint) end up here.
         return fail(error, QStringLiteral("decryption failed"));
     }

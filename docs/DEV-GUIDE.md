@@ -57,7 +57,7 @@ The project uses two separate GitHub Actions workflows:
 
 On every push to any branch (and on PRs from forks), the CI pipeline automatically:
 
-1. **Builds** RPM packages for all three architectures (aarch64, armv7hl, i486)
+1. **Builds** the background service `harbour-openhab-daemon` (`daemon/`) and then the app for all three architectures (aarch64, armv7hl, i486); the app package bundles the service package of its architecture
 1. **Validates** the build output and runs harbour compliance checks
 1. Build artifacts (SNAPSHOT RPM files) are available for download from the workflow run for 30 days
 
@@ -113,6 +113,15 @@ sfdk build
 ```
 
 Repeat with `armv7hl` and `i486` targets to produce all three packages.
+
+The background service has its own project and spec in `daemon/` (`daemon/daemon.pro`, `daemon/rpm/harbour-openhab-daemon.spec`); it takes Version and Release from the app's spec:
+
+```shell
+cd daemon
+sfdk build
+```
+
+To bundle it into a local app build, copy its RPM to `daemon-rpm/RPMS/` (ignored by git) before building the app.
 
 ## Add new widget/element type support
 

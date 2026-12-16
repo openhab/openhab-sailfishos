@@ -16,6 +16,7 @@
 #include "cloud/notificationpoller.h"
 #include "cloud/notificationhistorymodel.h"
 #include "notificationhints.h"
+#include "pushdaemon.h"
 #include <QDebug>
 #include <QNetworkAccessManager>
 #include <QStandardPaths>
@@ -55,6 +56,9 @@ int Q_DECL_EXPORT main(int argc, char *argv[])
     view->rootContext()->setContextProperty("notificationHistory", &notificationHistory);
     NotificationHints notificationHints;
     view->rootContext()->setContextProperty("notificationHints", &notificationHints);
+    // The optional background service for UnifiedPush (separate package).
+    PushDaemon pushDaemon(dataDir);
+    view->rootContext()->setContextProperty("pushDaemon", &pushDaemon);
 
     SSEManager sseManagerInstance;
     // Exposes the C++ instance as "sseManager" in QML

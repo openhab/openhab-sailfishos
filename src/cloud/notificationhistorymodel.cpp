@@ -1,5 +1,6 @@
 #include "notificationhistorymodel.h"
 
+#include <QFileInfo>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -7,7 +8,31 @@ NotificationHistoryModel::NotificationHistoryModel(NotificationStore *store, QOb
     : QAbstractListModel(parent)
     , m_store(store)
 {
+    // The file is replaced on every write (QSaveFile): watch its directory.
+    m_settle.setSingleShot(true);
+    m_settle.setInterval(300);
+    connect(&m_settle, &QTimer::timeout, this, &NotificationHistoryModel::onDirectoryChanged);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, &m_settle,
+            static_cast<void (QTimer::*)()>(&QTimer::start));
     reload();
+}
+
+void NotificationHistoryModel::onDirectoryChanged()
+{
+    // Polls also write the file (time, errors): reload only when the list
+    // itself changed, so the view does not jump.
+    const QList<NotificationStore::Entry> entries = m_store->entries();
+    if (signature(entries) != signature(m_entries)) reload();
+}
+
+QString NotificationHistoryModel::signature(const QList<NotificationStore::Entry> &entries)
+{
+    QString s;
+    for (const NotificationStore::Entry &entry : entries) {
+        s += entry.message.id + (entry.read ? QLatin1Char('r') : QLatin1Char('u'))
+                + (entry.hidden ? QLatin1Char('h') : QLatin1Char('v')) + QLatin1Char('\n');
+    }
+    return s;
 }
 
 int NotificationHistoryModel::rowCount(const QModelIndex &parent) const
@@ -79,6 +104,12 @@ int NotificationHistoryModel::unreadCount() const
 
 void NotificationHistoryModel::reload()
 {
+    const QString file = m_store->filePath();
+    const QString directory = file.isEmpty() ? QString() : QFileInfo(file).absolutePath();
+    if (!m_watcher.directories().contains(directory)) {
+        if (!m_watcher.directories().isEmpty()) m_watcher.removePaths(m_watcher.directories());
+        if (!directory.isEmpty()) m_watcher.addPath(directory);
+    }
     beginResetModel();
     m_entries = m_store->entries();
     endResetModel();

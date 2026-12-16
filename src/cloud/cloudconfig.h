@@ -30,6 +30,10 @@ constexpr int kHistoryLimit = 50;
 // Per request; QNetworkRequest has no transfer timeout before Qt 5.15.
 constexpr int kRequestTimeoutMs = 15000;
 
+// State of the background service (harbour-openhab-daemon), written by it
+// into the app's data directory, read by the settings page.
+constexpr const char *kDaemonStatusFile = "push-daemon.json";
+
 } // namespace CloudConfig
 
 #endif // CLOUDCONFIG_H

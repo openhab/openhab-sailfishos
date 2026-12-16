@@ -660,26 +660,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Connected to the add-on.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Login failed. Check the API token (and the login of the remote server when connected through it).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The add-on UnifiedPush is not installed on the openHAB server.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Enter an API token.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>No openHAB server reachable.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>API token</source>
         <translation type="unfinished"></translation>
     </message>
@@ -697,6 +677,87 @@
     </message>
     <message>
         <source>openHAB UnifiedPush Add-on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Background service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update background service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Install background service</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not reachable (%1), next try in %2 seconds</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Login failed, check the API token (and the login of the remote server when connected through it)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not installed on the openHAB server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter an API token</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No openHAB server reachable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not installed, get harbour-openhab-daemon from the GitHub release of this app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update available (%1 → %2)</source>
+        <extracomment>%1 installed version, %2 version that comes with the app</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installed, not running</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installed, error: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown (needs the background service)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not installed, get it from SailfishOS:Chum</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add-on</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Foghorn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The background service receives the notifications as push messages, also while the app is closed. It needs the UnifiedPush distributor Foghorn.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

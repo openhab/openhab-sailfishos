@@ -65,11 +65,11 @@ jobs:
           if [[ "$TAG" == *-release ]]; then
             echo "type=release" >> "$GITHUB_OUTPUT"
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
-            echo "📦 Release type: FULL RELEASE (tag: ${TAG})"
+            echo "Release type: FULL RELEASE (tag: ${TAG})"
           elif [[ "$TAG" == *-beta ]]; then
             echo "type=beta" >> "$GITHUB_OUTPUT"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
-            echo "📦 Release type: PRE-RELEASE / BETA (tag: ${TAG})"
+            echo "Release type: PRE-RELEASE / BETA (tag: ${TAG})"
           else
             echo "::error::Unexpected tag format: ${TAG} – expected *-release or *-beta"
             exit 1
@@ -100,7 +100,7 @@ jobs:
             echo "::error::Tag release number '${TAG_RELEASE_NUM}' does not match spec Release '${SPEC_RELEASE}'"
             exit 1
           fi
-          echo "✅ Tag ${TAG} is consistent with spec file (Version=${SPEC_VERSION}, Release=${SPEC_RELEASE})"
+          echo "OK - Tag ${TAG} is consistent with spec file (Version=${SPEC_VERSION}, Release=${SPEC_RELEASE})"
 
       - name: Verify release tag is on main branch
         if: steps.release-info.outputs.type == 'release'
@@ -108,7 +108,7 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           echo "Checking that tag '${TAG}' points to a commit on the main branch..."
           if git branch -r --contains "${GITHUB_SHA}" | grep -q 'origin/main'; then
-            echo "✅ Commit ${GITHUB_SHA} is on main branch"
+            echo "OK - Commit ${GITHUB_SHA} is on main branch"
           else
             echo "::error::Release tag '${TAG}' does not point to a commit on the main branch."
             echo "::error::Full releases (*-release) must be created from commits on main."
@@ -128,17 +128,19 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           echo "Checking if release '${TAG}' already exists..."
           if gh release view "$TAG" --repo "${{ github.repository }}" &>/dev/null; then
-            echo "::error::❌ Release '${TAG}' already exists!"
+            echo "::error::ERROR - Release '${TAG}' already exists!"
             echo "::error::This can happen when a tag was force-pushed or the version in"
             echo "::error::rpm/harbour-openhab.spec was not bumped before creating a new tag."
             echo "::error::→ Bump Version/Release in the spec file, then create a new tag (e.g. v0.1-4-release)."
             exit 1
           fi
-          echo "✅ No existing release for '${TAG}' – proceeding."
+          echo "OK - No existing release for '${TAG}' – proceeding."
 
   # ──────────────────────────────────────────────
   # Build job – only starts after validate passes
   # Uses the CODeRUS Buildfish action for Sailfish OS 5.x
+  # Builds the background service (daemon/) first, in the same job: the app
+  # package bundles it for the same architecture.
   # https://github.com/CODeRUS/github-sfos-build
   # Available SDK releases: https://hub.docker.com/r/coderus/sailfishos-platform-sdk/tags
   # ──────────────────────────────────────────────
@@ -173,6 +175,12 @@ jobs:
           echo "Disk usage after cleanup:"
           df -h /
 
+      - name: Build background service RPM
+        uses: ./.github/actions/daemon-build
+        with:
+          release: ${{ env.sdkVersion }}
+          arch: ${{ matrix.arch }}
+
       - name: Build RPM package
         uses: coderus/github-sfos-build@sfos5
         with:
@@ -204,7 +212,8 @@ jobs:
 
           NAME="harbour-openhab-${PACKAGE_VERSION}.${{ matrix.arch }}.rpm"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
-          echo "📦 Artifact name: ${NAME}"
+          echo "daemon=harbour-openhab-daemon-${PACKAGE_VERSION}.${{ matrix.arch }}.rpm" >> "$GITHUB_OUTPUT"
+          echo "Artifact name: ${NAME}"
 
       - name: Upload RPM artifacts
         uses: actions/upload-artifact@v4
@@ -214,6 +223,15 @@ jobs:
             RPMS/*.rpm
             !RPMS/*-debuginfo-*.rpm
             !RPMS/*-debugsource-*.rpm
+          retention-days: 30
+          if-no-files-found: error
+
+      # Also on its own: for direct installation (OpenRepos, manual)
+      - name: Upload background service RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact-name.outputs.daemon }}
+          path: daemon-rpm/RPMS/*.rpm
           retention-days: 30
           if-no-files-found: error
 
@@ -251,16 +269,17 @@ jobs:
             ${{ needs.validate.outputs.type == 'beta' && '> ⚠️ **This is a pre-release (beta).** It may contain incomplete features or known issues. Use at your own risk.' || '' }}
 
             ## What's Changed
-            
+
             See below.
-            
+
             ### Packages
 
-            | Architecture | Description |
+            | Package | Description |
             |---|---|
-            | **aarch64** | 64-bit ARM devices |
-            | **armv7hl** | 32-bit ARM devices |
-            | **i486** | Emulator |
+            | **harbour-openhab** aarch64 | App – 64-bit ARM devices |
+            | **harbour-openhab** armv7hl | App – 32-bit ARM devices |
+            | **harbour-openhab** i486 | App – Emulator |
+            | **harbour-openhab-daemon** | Background service for UnifiedPush (notifications while the app is closed, needs Foghorn) – also bundled in the app, installable from its settings |
 
             ### Changelog
 

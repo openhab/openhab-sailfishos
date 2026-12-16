@@ -1,0 +1,18 @@
+[Unit]
+Description=openHAB background service (UnifiedPush)
+Documentation=https://github.com/openhab/openhab-sailfishos
+# No network.target: the service waits for the server on its own.
+After=dbus.socket
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=dbus
+BusName=org.unifiedpush.Connector.harbour-openhab
+ExecStart=/usr/bin/harbour-openhab-daemon
+Restart=on-failure
+RestartSec=10
+Slice=background.slice
+
+[Install]
+WantedBy=default.target

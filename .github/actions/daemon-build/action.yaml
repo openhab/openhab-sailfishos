@@ -1,0 +1,50 @@
+name: "Background service build"
+description: "Builds harbour-openhab-daemon with mb2 inside the Sailfish platform SDK container"
+
+# The background service (daemon/) is native code, so it is built per
+# architecture, in the same job as the app and BEFORE it: the app's spec
+# bundles the package it finds in daemon-rpm/RPMS/ (installed from the
+# settings page). The package is also uploaded on its own for the releases.
+#
+# The whole project is copied, not only daemon/: daemon.pro uses ../src and
+# the daemon spec reads Version/Release from rpm/harbour-openhab.spec (so a
+# snapshot release set before this step applies to both packages).
+
+inputs:
+  release:
+    description: "SailfishOS release (see https://hub.docker.com/r/coderus/sailfishos-platform-sdk/tags)"
+    required: true
+  arch:
+    description: "Build arch (aarch64, armv7hl, i486)"
+    required: true
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Build daemon RPM with mb2
+      shell: bash
+      env:
+        INPUT_RELEASE: ${{ inputs.release }}
+        INPUT_ARCH: ${{ inputs.arch }}
+      run: |
+        set -ex
+        mkdir -p "$GITHUB_WORKSPACE/daemon-rpm/RPMS"
+        sudo chmod a+w "$GITHUB_WORKSPACE/daemon-rpm/RPMS"
+        docker run --rm --privileged \
+          -v "$GITHUB_WORKSPACE:/workspace" \
+          -e INPUT_RELEASE \
+          -e INPUT_ARCH \
+          "coderus/sailfishos-platform-sdk:$INPUT_RELEASE" \
+          /bin/bash -c 'set -ex
+            mkdir -p daemon-build
+            cd daemon-build
+            cp -r /workspace/* .
+            rm -rf daemon-rpm RPMS
+            cd daemon
+            mb2 -t "SailfishOS-${INPUT_RELEASE}-${INPUT_ARCH}" build
+            find RPMS -name "harbour-openhab-daemon-*.rpm" \
+                 -not -name "*-debuginfo-*" -not -name "*-debugsource-*" \
+                 -exec cp {} /workspace/daemon-rpm/RPMS/ \;'
+        echo "Built:"
+        ls -la "$GITHUB_WORKSPACE/daemon-rpm/RPMS/"
+        [ -n "$(ls -A "$GITHUB_WORKSPACE/daemon-rpm/RPMS")" ] || { echo "::error::No daemon RPM produced"; exit 1; }

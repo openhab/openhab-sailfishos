@@ -23,14 +23,14 @@ QT += network
 SOURCES += src/harbour-openhab.cpp\
     src/ssemanager.cpp \
     src/nfccodec.cpp \
-    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp     src/cloud/notificationhistorymodel.cpp
+    src/nfcmanager.cpp     src/cloud/connectionmanager.cpp     src/cloud/remoteauth.cpp     src/cloud/cloudmessage.cpp     src/cloud/notificationstore.cpp     src/cloud/notificationpoller.cpp     src/cloud/notificationhistorymodel.cpp     src/pushdaemon.cpp
 
 RESOURCES += \
     ressources.qrc
 
 HEADERS += src/ssemanager.h \
     src/nfccodec.h \
-    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/cloud/notificationhistorymodel.h     src/notificationhints.h
+    src/nfcmanager.h     src/cloud/connectionmanager.h     src/cloud/remoteauth.h     src/cloud/cloudconfig.h     src/cloud/cloudmessage.h     src/cloud/notificationstore.h     src/cloud/notificationpoller.h     src/cloud/notificationhistorymodel.h     src/notificationhints.h     src/pushdaemon.h
 
 DISTFILES += qml/harbour-openhab.qml \
     .editorconfig \
@@ -44,6 +44,7 @@ DISTFILES += qml/harbour-openhab.qml \
     icons/harbour-openhab.svg \
     qml/components/CoverActionIconComboBox.qml \
     qml/components/SettingsSection.qml \
+    qml/components/StatusRow.qml \
     qml/cover/CoverPage.qml \
     qml/pages/LegalPage.qml \
     qml/pages/MainUiPage.qml \

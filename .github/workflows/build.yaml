@@ -28,6 +28,8 @@ jobs:
   # Build job – CI only, runs on feature branch pushes and PRs
   # Never runs on direct pushes to main (releases are handled by release.yaml)
   # Uses the CODeRUS Buildfish action for Sailfish OS 5.x
+  # Builds the background service (daemon/) first, in the same job: the app
+  # package bundles it for the same architecture.
   # Coderepo for target releases: https://github.com/CODeRUS/docker-sailfishos-platform-sdk
   # https://github.com/CODeRUS/github-sfos-build
   # Available SDK releases: https://hub.docker.com/r/coderus/sailfishos-platform-sdk/tags
@@ -84,6 +86,12 @@ jobs:
           sed -i "s/^Release:.*/Release:    ${SNAP_RELEASE}/" rpm/harbour-openhab.spec
           echo "--> Snapshot RPM release: ${SPEC_VERSION}-${SNAP_RELEASE}"
 
+      - name: Build background service RPM
+        uses: ./.github/actions/daemon-build
+        with:
+          release: ${{ env.sdkVersion }}
+          arch: ${{ matrix.arch }}
+
       - name: Build RPM package
         uses: coderus/github-sfos-build@sfos5
         with:
@@ -104,6 +112,7 @@ jobs:
         run: |
           NAME="harbour-openhab-${SPEC_VERSION}-${SPEC_RELEASE}-SNAPSHOT.${{ matrix.arch }}.rpm"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "daemon=harbour-openhab-daemon-${SPEC_VERSION}-${SPEC_RELEASE}-SNAPSHOT.${{ matrix.arch }}.rpm" >> "$GITHUB_OUTPUT"
           echo "--> Artifact name: ${NAME}"
 
       - name: Upload RPM artifacts
@@ -117,6 +126,15 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      # Also on its own: for direct installation and the snapshot pre-release
+      - name: Upload background service RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact-name.outputs.daemon }}
+          path: daemon-rpm/RPMS/*.rpm
+          retention-days: 30
+          if-no-files-found: error
+
   # ──────────────────────────────────────────────
   # Snapshot job – publishes the built RPMs as a GitHub pre-release
   # Runs after a successful build on every non-main branch (no PRs).
@@ -127,7 +145,8 @@ jobs:
   #                          are replaced and the description is rewritten
   #                          (if the tag cannot be moved: deleted and
   #                          created anew, same name)
-  # Assets are plain .rpm files (no ZIP), one per architecture.
+  # Assets are plain .rpm files (no ZIP), one per architecture and package
+  # (app and background service).
   # Note: all branches with the same spec version share ONE pre-release –
   # the build with the highest run number of any branch wins (a hidden
   # "snapshot-run" marker in the description records it; older runs that
@@ -171,10 +190,15 @@ jobs:
         run: |
           mkdir -p snapshot-rpms
           # harbour-openhab-0.5-0.212.aarch64.rpm → harbour-openhab-0.5-1-SNAPSHOT.aarch64.rpm
+          # harbour-openhab-daemon-0.5-0.212.aarch64.rpm → harbour-openhab-daemon-0.5-1-SNAPSHOT.aarch64.rpm
           find snapshot-download -name '*.rpm' -type f | while read -r f; do
             base=$(basename "$f" .rpm)
             arch="${base##*.}"
-            cp "$f" "snapshot-rpms/harbour-openhab-${TAG}.${arch}.rpm"
+            case "$base" in
+              harbour-openhab-daemon-*) pkg=harbour-openhab-daemon ;;
+              *) pkg=harbour-openhab ;;
+            esac
+            cp "$f" "snapshot-rpms/${pkg}-${TAG}.${arch}.rpm"
           done
           ls -lh snapshot-rpms/
           [ -n "$(ls -A snapshot-rpms)" ] || { echo "::error::No RPMs found"; exit 1; }

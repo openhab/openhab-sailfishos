@@ -1,5 +1,13 @@
 %define __requires_exclude ^libQt5Core.*$
 
+# --- optional bundling of the background service ---------------------------
+# The CI builds harbour-openhab-daemon (daemon/) for the same architecture
+# into daemon-rpm/RPMS/ first; if it is there, it is bundled, and the settings
+# page installs it from there. Local builds and OBS have none: the settings
+# page then names the package instead. Both paths, because %%_sourcedir
+# differs between build systems (mb2: <project>/rpm).
+%define daemon_rpm_file %(ls -1 %{_sourcedir}/../daemon-rpm/RPMS/harbour-openhab-daemon-*.rpm %{_sourcedir}/daemon-rpm/RPMS/harbour-openhab-daemon-*.rpm 2>/dev/null | grep -v -e debuginfo -e debugsource | head -n1)
+
 Name:       harbour-openhab
 
 Summary:    openHAB client for Sailfish OS
@@ -72,6 +80,12 @@ Links:
 %install
 %qmake5_install
 
+
+# Bundle the background service package (see top of this spec).
+%if "%{daemon_rpm_file}" != ""
+install -d %{buildroot}%{_datadir}/%{name}/daemon
+cp "%{daemon_rpm_file}" %{buildroot}%{_datadir}/%{name}/daemon/
+%endif
 
 desktop-file-install --delete-original         --dir %{buildroot}%{_datadir}/applications                %{buildroot}%{_datadir}/applications/*.desktop
 

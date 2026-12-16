@@ -14,6 +14,7 @@ class ConnectionManager;
 class DaemonSettings;
 class QNetworkAccessManager;
 class QNetworkReply;
+class QTimer;
 
 /**
  * UnifiedPush connector for a distributor on the session bus (Foghorn), and
@@ -38,6 +39,9 @@ public:
     /** Claims the bus name and starts. false if the name is taken. */
     bool start();
 
+    /** Marks the service as stopped for the app (on SIGTERM / quit). */
+    void stop();
+
     /**
      * Removes the registration at the distributor and the device at the
      * add-on, then emits finished(). For tests from the command line.
@@ -54,6 +58,7 @@ signals:
 
 private:
     void reconsider();
+    void dropRegistration();
     void fetchVapidKey();
     void registerAtDistributor();
     void sendDevice();
@@ -64,6 +69,15 @@ private:
                            const QJsonObject &body = QJsonObject());
     QString storeAccount() const;
 
+    /**
+     * What the settings page shows: off, noServer, noAddon, noDistributor,
+     * registering, active, unauthorized, error, stopped. Written to
+     * CloudConfig::kDaemonStatusFile in the app's data directory.
+     */
+    void setStatus(const QString &state, const QString &detail = QString());
+    void retry();
+    void writeStatus();
+
     static void showNotification(const CloudMessage &m);
     static int closeNotifications(const QString &referenceId, const QString &tag);
 
@@ -72,6 +86,14 @@ private:
     QNetworkAccessManager *m_nam;
     PushState m_state;
     NotificationStore m_store;
+    QTimer *m_settleTimer;
+    QTimer *m_retryTimer;       // after a failed registration
+    int m_retryAttempt = 0;
+    bool m_retryAfterProbe = false;
+
+    QString m_status;
+    QString m_statusDetail;
+    qint64 m_lastPush = 0;
 
     QString m_configured;       // settings the connection was configured with
     QString m_server;           // address the current registration ran against

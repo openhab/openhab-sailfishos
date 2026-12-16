@@ -1,3 +1,4 @@
 [D-BUS Service]
 Name=org.unifiedpush.Connector.harbour-openhab
 Exec=/usr/bin/harbour-openhab-daemon
+SystemdService=harbour-openhab-daemon.service

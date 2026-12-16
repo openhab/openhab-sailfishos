@@ -34,15 +34,16 @@ The code contains the repository address, `https://github.com/openhab/openhab-sa
 
 - Demo Mode: Explore the app without connecting to an openHAB server
 - Local authentication supported - if enabled on openHAB server.
+- Remote access via openHAB Cloud (myopenhab.org or self-hosted): the app uses the local server when it is reachable and switches to the remote server otherwise
 - Display your Main UI Webview
 - Display your sitemaps and widgets and control your devices from your mobile device
 - Supported widgets/element-types within sitemap: Frame, Text, Group, Switch, Switches with Button-Mappings, Selections, Slider, Rollershutter, Colorpicker, Setpoint, Image, Mapview, Input, Webview, Video, Colortemperaturepicker, Buttongrid, Chart
 - Confirmation dialog before a command is sent, if the sitemap element asks for it (`confirmCmd`, openHAB 5.3 or later)
 - Customizable CoverAction-Buttons (incl. selectable icons) via Settings
 - Customizable CoverPage (display of max. 2 item states) via Settings
+- Notifications via add-on openHAB Cloud - while the app is running
+- Notifications via add-on UnifiedPush - also while the app is closed, in combination with the background service and the UnifiedPush distributor Foghorn
 - Notifications when a CoverAction or NFC command fails
-- Remote access via openHAB Cloud (myopenhab.org or self-hosted): the app uses the local server when it is reachable and switches to the remote server otherwise
-- Notifications from openHAB rules (`sendNotification`, `sendBroadcastNotification`) via openHAB Cloud while the app is running, with a notification history and opening the notification's target on tap
 - NFC Tag support: Write item commands or sitemap pages to NFC tags and trigger them by laying the tag on your phone - compatible with tags written by the openHAB Android app (NFC Forum Type 2 tags like NTAG21x; Type 5 tags like ICODE SLIX are not supported by Sailfish OS)
 
 <img src="docs/images/main-ui.png" alt="Main UI" width=200px> <img src="docs/images/sitemap-1.png" alt="sitemap view" width=200px> <img src="docs/images/sitemap-2.png" alt="Sitemap view" width=200px>
@@ -52,11 +53,11 @@ For more screenshots, see [docs/images/](docs/images/) in the GitHub repository.
 ## Technical Information
 
 - QT-Version 5.6.3
-- Tested on Sailfish OS 5.0.0.62
+- Tested on Sailfish OS 5.2.0.22
+- compatible with Sailfish OS 4.5 and higher
 
 ## Roadmap
 
-- Notifications while the app is closed and real push via UnifiedPush (openHAB add-on)
 - Add support for openHAB tiles (HABPanel, Basic UI, etc.)
 - Show Item History (context menu on item in sitemap)
 

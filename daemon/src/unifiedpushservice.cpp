@@ -7,11 +7,13 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDebug>
+#include <QDateTime>
 #include <QDir>
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSaveFile>
 #include <QSysInfo>
 #include <QTimer>
 #include <QUrl>
@@ -32,6 +34,9 @@ const QString kConnectorPath = QStringLiteral("/org/unifiedpush/Connector");
 const QString kDistributorPrefix = QStringLiteral("org.unifiedpush.Distributor.");
 const QString kDistributorPath = QStringLiteral("/org/unifiedpush/Distributor");
 const QString kDistributorIface = QStringLiteral("org.unifiedpush.Distributor2");
+
+// Retries after a failed registration, growing, then every 15 minutes.
+const int kRetryDelaysSec[] = { 60, 120, 300, 600, 900 };
 
 // The app's (Sailjail) data directory, where its notification history lives.
 QString appDataDir()
@@ -64,13 +69,30 @@ UnifiedPushService::UnifiedPushService(DaemonSettings *settings, QObject *parent
     , m_connection(new ConnectionManager(this))
     , m_nam(new QNetworkAccessManager(this))
     , m_store(appDataDir())
+    , m_settleTimer(new QTimer(this))
+    , m_retryTimer(new QTimer(this))
 {
+    // The settings page writes its keys one by one: act on the last one.
+    m_settleTimer->setSingleShot(true);
+    m_settleTimer->setInterval(1000);
+    connect(m_settleTimer, &QTimer::timeout, this, &UnifiedPushService::reconsider);
+    m_retryTimer->setSingleShot(true);
+    connect(m_retryTimer, &QTimer::timeout, this, &UnifiedPushService::retry);
 }
 
 bool UnifiedPushService::start()
 {
+    QString library;
+    QString error;
+    if (!WebPush::cryptoAvailable(&library, &error)) {
+        qWarning() << "[Push] cannot decrypt pushes:" << error;
+        setStatus(QStringLiteral("error"), error);
+        return false;
+    }
+    qDebug() << "[Push] using" << library;
     if (!m_state.load()) {
         qWarning() << "[Push] cannot create or read" << PushState::defaultPath();
+        setStatus(QStringLiteral("error"), QStringLiteral("cannot write ") + PushState::defaultPath());
         return false;
     }
 
@@ -87,14 +109,22 @@ bool UnifiedPushService::start()
         return false;
     }
     if (!bus.registerService(kBusName)) {
+        // Not written to the status file: that belongs to the running copy.
         qWarning() << "[Push] cannot own" << kBusName << "- already running?"
                    << bus.lastError().message();
         return false;
     }
     qDebug() << "[Push] connector ready as" << kBusName;
+    setStatus(QStringLiteral("starting"));
 
-    connect(m_settings, &DaemonSettings::changed, this, &UnifiedPushService::reconsider);
+    connect(m_settings, &DaemonSettings::changed, m_settleTimer,
+            static_cast<void (QTimer::*)()>(&QTimer::start));
     connect(m_connection, &ConnectionManager::activeChanged, this, &UnifiedPushService::reconsider);
+    connect(m_connection, &ConnectionManager::checkingChanged, this, [this]() {
+        if (!m_retryAfterProbe || m_connection->checking()) return;
+        m_retryAfterProbe = false;
+        reconsider();
+    });
     // Foghorn started after us (or restarted): register again.
     connect(bus.interface(), &QDBusConnectionInterface::serviceRegistered, this,
             [this](const QString &name) {
@@ -103,8 +133,87 @@ bool UnifiedPushService::start()
         m_registered = false;
         reconsider();
     });
+    connect(bus.interface(), &QDBusConnectionInterface::serviceUnregistered, this,
+            [this](const QString &name) {
+        if (name != m_state.distributor || !m_settings->pushWanted()) return;
+        qWarning() << "[Push] distributor stopped:" << name;
+        m_registered = false;
+        setStatus(QStringLiteral("noDistributor"), name);
+    });
     reconsider();
     return true;
+}
+
+void UnifiedPushService::stop()
+{
+    setStatus(QStringLiteral("stopped"));
+}
+
+void UnifiedPushService::setStatus(const QString &state, const QString &detail)
+{
+    // Failures that may go away by themselves: try again later. Login
+    // failures wait for new settings.
+    static const QStringList transient = { QStringLiteral("noServer"), QStringLiteral("error"),
+                                           QStringLiteral("noAddon"), QStringLiteral("noDistributor") };
+    if (transient.contains(state) && m_settings->pushWanted()) {
+        if (!m_retryTimer->isActive()) {
+            const int count = int(sizeof(kRetryDelaysSec) / sizeof(kRetryDelaysSec[0]));
+            const int delay = kRetryDelaysSec[qMin(m_retryAttempt, count - 1)];
+            ++m_retryAttempt;
+            qDebug() << "[Push] next try in" << delay << "seconds";
+            m_retryTimer->start(delay * 1000);
+        }
+    } else if (state != QLatin1String("registering") && state != QLatin1String("starting")) {
+        m_retryTimer->stop();
+        m_retryAttempt = 0;
+    }
+
+    if (state == m_status && detail == m_statusDetail) return;
+    m_status = state;
+    m_statusDetail = detail;
+    writeStatus();
+}
+
+void UnifiedPushService::retry()
+{
+    if (!m_settings->pushWanted() || m_registering) return;
+    m_registered = false;
+    if (m_connection->type() == QLatin1String("none") || m_connection->baseUrl().isEmpty()) {
+        // No server known: probe first, then try (checkingChanged).
+        m_retryAfterProbe = true;
+        m_connection->refresh();
+        // In case the probe does not report back.
+        QTimer::singleShot(2 * CloudConfig::kRequestTimeoutMs, this, [this]() {
+            if (!m_retryAfterProbe) return;
+            m_retryAfterProbe = false;
+            reconsider();
+        });
+        return;
+    }
+    reconsider();
+}
+
+void UnifiedPushService::writeStatus()
+{
+    QJsonObject obj;
+    obj.insert(QStringLiteral("state"), m_status);
+    obj.insert(QStringLiteral("detail"), m_statusDetail);
+    obj.insert(QStringLiteral("version"), QStringLiteral(APP_VERSION));
+    obj.insert(QStringLiteral("distributor"), m_state.distributor);
+    // The sandboxed app cannot see the D-Bus service files; told from here.
+    obj.insert(QStringLiteral("distributorInstalled"),
+               !QDir(QStringLiteral("/usr/share/dbus-1/services")).entryList(
+                   { kDistributorPrefix + QStringLiteral("*.service") }, QDir::Files).isEmpty());
+    obj.insert(QStringLiteral("updated"), QDateTime::currentMSecsSinceEpoch());
+    if (m_lastPush > 0) obj.insert(QStringLiteral("lastPush"), m_lastPush);
+
+    QDir().mkpath(appDataDir());
+    QSaveFile file(appDataDir() + QLatin1Char('/') + QLatin1String(CloudConfig::kDaemonStatusFile));
+    if (!file.open(QIODevice::WriteOnly)
+            || file.write(QJsonDocument(obj).toJson(QJsonDocument::Compact)) < 0
+            || !file.commit()) {
+        qWarning() << "[Push] cannot write status:" << file.errorString();
+    }
 }
 
 void UnifiedPushService::reconsider()
@@ -115,6 +224,8 @@ void UnifiedPushService::reconsider()
         }
         m_configured.clear();
         m_registered = false;
+        setStatus(QStringLiteral("off"));
+        if (!m_state.endpoint.isEmpty()) dropRegistration();
         return;
     }
 
@@ -137,6 +248,7 @@ void UnifiedPushService::reconsider()
 
     if (m_connection->type() == QLatin1String("none") || m_connection->baseUrl().isEmpty()) {
         qDebug() << "[Push] waiting for a reachable openHAB server";
+        if (!m_registered) setStatus(QStringLiteral("noServer"));
         return;
     }
     if (m_registered || m_registering) return;
@@ -188,9 +300,35 @@ QNetworkReply *UnifiedPushService::request(const QByteArray &verb, const QString
     return reply;
 }
 
+void UnifiedPushService::dropRegistration()
+{
+    // Source switched away in the app: stop the pushes at both ends, else
+    // they keep coming. A new registration starts from scratch.
+    qDebug() << "[Push] removing the registration";
+    if (!m_state.distributor.isEmpty()) {
+        QDBusMessage call = QDBusMessage::createMethodCall(
+                    m_state.distributor, kDistributorPath, kDistributorIface,
+                    QStringLiteral("Unregister"));
+        call << QVariantMap({ { QStringLiteral("token"), m_state.token } });
+        QDBusConnection::sessionBus().asyncCall(call);
+    }
+    m_state.endpoint.clear();
+    m_state.save();
+    if (m_settings->localUrl().isEmpty()) return;
+    QNetworkReply *reply = request("DELETE",
+                                   QStringLiteral("/rest/unifiedpush/devices/") + m_state.deviceId);
+    connect(reply, &QNetworkReply::finished, this, [reply]() {
+        reply->deleteLater();
+        qDebug() << "[Push] device removed at the add-on:"
+                 << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()
+                 << reply->errorString();
+    });
+}
+
 void UnifiedPushService::fetchVapidKey()
 {
     m_registering = true;
+    setStatus(QStringLiteral("registering"));
     m_server = m_connection->baseUrl();
     qDebug() << "[Push] asking the add-on at" << m_server << "for its key";
     QNetworkReply *reply = request("GET", QStringLiteral("/rest/unifiedpush/vapid"));
@@ -200,11 +338,14 @@ void UnifiedPushService::fetchVapidKey()
         if (status == 404) {
             qWarning() << "[Push] the add-on UnifiedPush is not installed on" << m_server;
             m_registering = false;
+            setStatus(QStringLiteral("noAddon"));
             return;
         }
         if (status != 200) {
             qWarning() << "[Push] add-on not reachable:" << status << reply->errorString();
             m_registering = false;
+            setStatus(QStringLiteral("error"), status ? QStringLiteral("HTTP %1").arg(status)
+                                                      : reply->errorString());
             return;
         }
         const QString key = QJsonDocument::fromJson(reply->readAll()).object()
@@ -212,6 +353,7 @@ void UnifiedPushService::fetchVapidKey()
         if (key.isEmpty()) {
             qWarning() << "[Push] unexpected answer from /vapid";
             m_registering = false;
+            setStatus(QStringLiteral("error"), QStringLiteral("unexpected answer from the add-on"));
             return;
         }
         if (!m_state.vapidKey.isEmpty() && m_state.vapidKey != key) {
@@ -251,13 +393,16 @@ void UnifiedPushService::registerAtDistributor()
     if (distributor.isEmpty()) {
         qWarning() << "[Push] no UnifiedPush distributor running (install and start Foghorn)";
         m_registering = false;
+        setStatus(QStringLiteral("noDistributor"));
         return;
     }
     m_state.distributor = distributor;
     // On disk before Register: the distributor calls NewEndpoint before it
     // answers.
-    if (!m_state.save()) {
+    QString saveError;
+    if (!m_state.save(&saveError)) {
         m_registering = false;
+        setStatus(QStringLiteral("error"), saveError);
         return;
     }
 
@@ -282,13 +427,15 @@ void UnifiedPushService::registerAtDistributor()
         QDBusPendingReply<QVariantMap> reply = *w;
         if (reply.isError()) {
             qWarning() << "[Push] Register failed:" << reply.error().message();
+            setStatus(QStringLiteral("error"), reply.error().message());
             return;
         }
         const QVariantMap result = reply.value();
         if (result.value(QStringLiteral("success")).toString()
                 != QLatin1String("REGISTRATION_SUCCEEDED")) {
-            qWarning() << "[Push] registration refused by" << distributor << ":"
-                       << result.value(QStringLiteral("reason")).toString();
+            const QString reason = result.value(QStringLiteral("reason")).toString();
+            qWarning() << "[Push] registration refused by" << distributor << ":" << reason;
+            setStatus(QStringLiteral("error"), distributor + QStringLiteral(": ") + reason);
             return;
         }
         qDebug() << "[Push] registered at" << distributor;
@@ -330,11 +477,20 @@ void UnifiedPushService::sendDevice()
         if (status >= 200 && status < 300) {
             m_registered = true;
             qDebug() << "[Push] device" << m_state.deviceId << "registered at the add-on";
+            setStatus(QStringLiteral("active"));
             return;
         }
         // openHAB's error answers carry no secrets, they help here.
         qWarning() << "[Push] add-on refused the device:" << status << reply->errorString()
                    << reply->readAll().left(300);
+        if (status == 401 || status == 403) {
+            setStatus(QStringLiteral("unauthorized"));
+        } else if (status == 404) {
+            setStatus(QStringLiteral("noAddon"));
+        } else {
+            setStatus(QStringLiteral("error"), status ? QStringLiteral("HTTP %1").arg(status)
+                                                      : reply->errorString());
+        }
     });
 }
 
@@ -344,6 +500,12 @@ QVariantMap UnifiedPushService::onMessage(const QVariantMap &args)
         qWarning() << "[Push] message for an unknown token, ignored";
         return QVariantMap();
     }
+    if (!m_settings->pushWanted()) {
+        qDebug() << "[Push] push ignored, source UnifiedPush not selected in the app";
+        return QVariantMap();
+    }
+    m_lastPush = QDateTime::currentMSecsSinceEpoch();
+    writeStatus();
     const QByteArray body = bytesOf(args.value(QStringLiteral("message")));
     QString error;
     const QByteArray json = WebPush::decrypt(body, m_state.keys, &error);
@@ -394,6 +556,7 @@ QVariantMap UnifiedPushService::onUnregistered(const QVariantMap &args)
     m_state.endpoint.clear();
     m_state.save();
     m_registered = false;
+    setStatus(QStringLiteral("error"), QStringLiteral("registration removed by the distributor"));
     return QVariantMap();
 }
 

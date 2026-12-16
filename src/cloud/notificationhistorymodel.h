@@ -2,14 +2,17 @@
 #define NOTIFICATIONHISTORYMODEL_H
 
 #include <QAbstractListModel>
+#include <QFileSystemWatcher>
 #include <QStringList>
+#include <QTimer>
 
 #include "notificationstore.h"
 
 /**
  * The notification history (NotificationStore) as a list for QML, newest
  * first. Reload it whenever the file changed, e.g. on
- * NotificationPoller::historyChanged().
+ * NotificationPoller::historyChanged(). Changes by the background service
+ * are picked up by itself (the file is watched).
  */
 class NotificationHistoryModel : public QAbstractListModel
 {
@@ -55,7 +58,12 @@ signals:
     void countChanged();
 
 private:
+    void onDirectoryChanged();
+    static QString signature(const QList<NotificationStore::Entry> &entries);
+
     NotificationStore *m_store;
+    QFileSystemWatcher m_watcher;
+    QTimer m_settle;
     QList<NotificationStore::Entry> m_entries;
 };
 

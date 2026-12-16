@@ -89,7 +89,9 @@ In Demo Mode, the remote server is not used.
 
 Shows messages from your openHAB rules as Sailfish OS notifications.
 
-- Source: Where the notifications come from. Currently "Off" or "openHAB Cloud".
+- Source: Where the notifications come from: "Off", "openHAB Cloud Add-on" or "openHAB UnifiedPush Add-on".
+
+#### openHAB Cloud
 
 With "openHAB Cloud", the app fetches the messages sent with `sendNotification("<your cloud e-mail>", ...)` and `sendBroadcastNotification(...)` from your openHAB Cloud account.
 This needs the remote server (see above) to be set up, also if you are at home.
@@ -108,6 +110,21 @@ Things to know:
   - without a target, the app is brought to the front.
 - Example rule (DSL):
   `sendNotification("you@example.com", "Window open", "window", "warning", "Living room", "window-lr", "ui:/basicui/app?sitemap=home", null, null, null, null)`
+
+#### openHAB UnifiedPush add-on
+
+With "openHAB UnifiedPush Add-on", the messages come from the openHAB add-on UnifiedPush (`sendUnifiedPushNotification`, `sendBroadcastUnifiedPushNotification`), from the local server or through the remote server. No openHAB Cloud account is needed.
+
+- API token: Create it in openHAB (profile at the bottom left, API tokens) and enter it here.
+- The app fetches missed messages when it starts and when it comes to the foreground.
+- To get the messages right away, also while the app is closed, install the background service:
+  1. Install the UnifiedPush distributor [Foghorn](https://git.agnos.is/projectmoon/foghorn) (directly via git or from OpenRepos).
+  1. In the settings, under "Background service", tap "Install background service" and confirm the system installer.
+     If the button is missing, install the package `harbour-openhab-daemon` for your device from the GitHub release.
+  1. Save the settings. The status line shows "Running, connected to the add-on." once the phone is registered at the add-on.
+- The background service starts with the phone and registers the phone at the add-on (it shows up in the add-on's device list as "Sailfish OS (<host name>)").
+  If you choose another source, it removes the registration again.
+- Tapping, replacing and hiding notifications work as with openHAB Cloud (see above).
 
 ### NFC
 

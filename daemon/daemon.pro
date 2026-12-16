@@ -4,6 +4,7 @@
 # UnifiedPush connector for Foghorn.
 #
 # Build: cd daemon && sfdk build   (spec in daemon/rpm/)
+# The CI builds it per architecture and bundles it into the app package.
 # ──────────────────────────────────────────────
 
 TARGET = harbour-openhab-daemon
@@ -14,14 +15,17 @@ QT -= gui
 
 CONFIG += console c++11 link_pkgconfig
 CONFIG -= app_bundle
-PKGCONFIG += openssl nemonotifications-qt5 mlite5
+# OpenSSL: headers only, libcrypto is loaded at run time (webpushcrypto.cpp).
+PKGCONFIG += nemonotifications-qt5 mlite5
+LIBS += -ldl
 
 # EC_KEY & co.: deprecated in OpenSSL 3, but the only API also in OpenSSL 1.1.
 QMAKE_CXXFLAGS += -Wno-deprecated-declarations
 
-# Version from the app's project, the single source.
-VERSION = 0.6
-DEFINES += APP_VERSION=\\\"$$VERSION\\\"
+# Version-release of the package, passed by the spec; shown in the app's
+# settings and compared with the package bundled in the app.
+isEmpty(DAEMON_VERSION): DAEMON_VERSION = 0.6-1
+DEFINES += APP_VERSION=\\\"$$DAEMON_VERSION\\\"
 
 # Shared with the app: settings model, history file, connection choice.
 INCLUDEPATH += $$PWD/src $$PWD/../src
@@ -50,13 +54,19 @@ HEADERS += \
 
 target.path = /usr/bin
 
-# Lets Foghorn start the service when a push arrives and it is not running.
+# Lets Foghorn start the service (through systemd) when a push arrives and
+# it is not running.
 dbus_service.files = org.unifiedpush.Connector.harbour-openhab.service
 dbus_service.path = /usr/share/dbus-1/services
 
-INSTALLS += target dbus_service
+# Runs the service in every user session.
+systemd_unit.files = harbour-openhab-daemon.service
+systemd_unit.path = /usr/lib/systemd/user
+
+INSTALLS += target dbus_service systemd_unit
 
 DISTFILES += \
     rpm/harbour-openhab-daemon.spec \
     org.unifiedpush.Connector.harbour-openhab.service \
+    harbour-openhab-daemon.service \
     tests/webpush.pro

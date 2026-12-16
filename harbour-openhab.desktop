@@ -18,4 +18,9 @@ OrganizationName=org.openhab
 ApplicationName=harbour-openhab
 # Add the required permissions here
 # See https://docs.sailfishos.org/Develop/Apps/Application_Permissions/ for more details
-Permissions=Internet;NFC
+# Downloads: the settings page hands the bundled background service package
+# to the system installer from there.
+Permissions=Internet;NFC;Downloads
+# A notification tapped while the app is closed calls org.openhab.harbour-openhab;
+# with this the bus starts the app for it (same command line as Exec).
+ExecDBus=harbour-openhab

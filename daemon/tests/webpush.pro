@@ -11,7 +11,7 @@ QT       -= gui
 
 CONFIG   += testcase console c++11 link_pkgconfig
 CONFIG   -= app_bundle
-PKGCONFIG += openssl
+LIBS += -ldl
 
 TARGET    = tst_webpush
 TEMPLATE  = app
